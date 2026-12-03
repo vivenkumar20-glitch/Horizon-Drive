@@ -29,6 +29,8 @@ jobs:
           path: .tools/downloads/editor
           key: godot-editor-${{ runner.os }}-${{ hashFiles('tools/toolchain.lock.json') }}
       - run: tools/bootstrap.sh && tools/check.sh
+      - name: Check asset coverage after Godot import
+        run: python3 tools/assethub/verify.py
       - name: Verify touchscreen input in Chromium
         run: |
           python3 -m venv "$RUNNER_TEMP/browser-test"
