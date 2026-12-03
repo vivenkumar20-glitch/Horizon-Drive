@@ -26,7 +26,7 @@ run_editor() {
   fi
 }
 # Godot 4.4 serializes embedded GLTF textures through the rendering backend.
-run_editor build/texture-import.log xvfb-run -a godot --display-driver x11 --rendering-method mobile --rendering-driver vulkan --audio-driver Dummy --path game --import
+run_editor build/texture-import.log xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --path game --import
 run_editor build/import.log godot --headless --path game --import
 timeout 30 godot --headless --path game -- --verify | tee build/smoke.log
 grep -Fx HD_INPUT_OK build/smoke.log
