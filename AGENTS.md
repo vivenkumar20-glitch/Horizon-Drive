@@ -1,0 +1,1 @@
+Read docs/MASTER_PLAN.md and docs/MILESTONES.md first. Work one approved milestone per PR. Stop at M1 for Ashu's review. Record real commands, platform and evidence. Use only included allowances. Keep keys, raw downloads and generated exports outside Git.

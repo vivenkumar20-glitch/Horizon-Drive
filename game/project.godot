@@ -1,0 +1,18 @@
+config_version=5
+
+[application]
+config/name="Horizon Drive"
+config/icon="res://smoke-icon.svg"
+run/main_scene="res://smoke.tscn"
+config/features=PackedStringArray("4.4", "GL Compatibility")
+
+[display]
+window/size/viewport_width=800
+window/size/viewport_height=450
+window/stretch/mode="canvas_items"
+window/handheld/orientation=0
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
