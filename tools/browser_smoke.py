@@ -34,6 +34,7 @@ try:
         def signal(name, timeout=45000):
             return page.expect_console_message(predicate=lambda msg: name == msg.text, timeout=timeout)
 
+        page.screenshot(path=root / "build/greenvale-spawn.png")
         with signal("HD_MOVING"):
             dispatch("touchStart", [touch(730, 1)])
         with signal("HD_STEERING"):
@@ -50,6 +51,7 @@ try:
         with signal("HD_RESTARTED"):
             dispatch("touchStart", [touch(730, 5)])
         dispatch("touchEnd", [])
+        page.screenshot(path=root / "build/greenvale-restart.png")
         print("500 m arrival and touch restart passed")
         print("Landscape touch acceleration, steering and braking passed", browser.version)
         browser.close()

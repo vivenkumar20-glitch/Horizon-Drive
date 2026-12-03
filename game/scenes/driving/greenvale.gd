@@ -67,14 +67,17 @@ func build_route() -> void:
 	var edges := PackedFloat32Array([-110, -55, -30, -15, -3.6, 3.6, 15, 30, 55, 110])
 	for i in range(edges.size() - 1):
 		if edges[i] * edges[i + 1] > 0:
-			draw_strip(edges[i], edges[i + 1], -0.04, meadow, 4.0)
+			draw_strip(edges[i], edges[i + 1], 0.0, meadow, 4.0)
 
 func tangent(d: float) -> Vector3:
 	return (road.sample_baked(minf(d + 0.5, road.get_baked_length())) - road.sample_baked(maxf(0.0, d - 0.5))).normalized()
 
 func position_on_route(d: float, offset: float) -> Vector3:
-	var p := road.sample_baked(d)
-	p += tangent(d).cross(Vector3.UP).normalized() * offset
+	# Negative stations belong only to the mesh behind the chase camera.
+	var station := maxf(d, 0.0)
+	var direction := tangent(station)
+	var p := road.sample_baked(station) + direction * minf(d, 0.0)
+	p += direction.cross(Vector3.UP).normalized() * offset
 	var field := maxf(absf(offset) - 3.6, 0.0)
 	p.y += minf(field / 40.0, 1.0) * (0.85 + sin(d / 45.0 + signf(offset)) * 0.75) * field / 12.0
 	return p
@@ -83,8 +86,9 @@ func draw_strip(left: float, right: float, lift: float, material: StandardMateri
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	surface.set_material(material)
-	for i in range(280):
-		if dashed and i % 5 >= 2:
+	# Twelve 2 m sections continue the existing surface and UVs behind spawn.
+	for i in range(-12, 280):
+		if dashed and posmod(i, 5) >= 2:
 			continue
 		var start := float(i * 2)
 		for corner in [Vector2(left, start), Vector2(left, start + 2), Vector2(right, start),
@@ -274,6 +278,7 @@ func reset_drive() -> void:
 	verified_motion = false
 	verified_steering = false
 	verified_braking = false
+	update_pose(1.0)  # Reset the existing chase camera along with the car.
 	print("HD_RESTARTED")
 
 func verify_drive() -> void:
