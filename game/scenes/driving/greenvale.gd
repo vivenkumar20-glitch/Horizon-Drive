@@ -1,0 +1,294 @@
+extends Node3D
+
+const LENGTH := 500.0
+const SEDAN := preload("res://assets/vehicles/sedan.glb")
+const TREE := preload("res://assets/vegetation/tree/scene.gltf")
+const ASPHALT := preload("res://assets/textures/asphalt.jpg")
+const GRASS := preload("res://assets/textures/grass.jpg")
+
+var road := Curve3D.new()
+var distance_m := 0.0
+var speed := 0.0
+var lateral := 1.7
+var steering := 0.0
+var wheels: Array[Node3D] = []
+var car := Node3D.new()
+var camera := Camera3D.new()
+var hud := CanvasLayer.new()
+var readout := Label.new()
+var touch_zones: Dictionary = {}
+var fingers: Dictionary = {}
+var finished := false
+var verified_motion := false
+var verified_steering := false
+var verified_braking := false
+var credits := Label.new()
+
+func _ready() -> void:
+	build_route()
+	build_world()
+	add_child(car)
+	fit_model(SEDAN, car, 1.56, true)
+	for wheel in car.find_children("wheel-*", "Node3D", true, false):
+		wheels.append(wheel)
+	add_child(camera)
+	camera.fov = 64
+	camera.current = true
+	build_controls()
+	update_pose(1.0)
+	print("HD_DRIVE_READY")
+	if "--verify" in OS.get_cmdline_user_args():
+		verify_drive()
+
+func build_route() -> void:
+	road.bake_interval = 1.0
+	for i in range(59):
+		var z := float(i) * 10.0
+		road.add_point(Vector3(8.0 * sin(z / 68.0), 1.8 * sin(z / 55.0), -z))
+	var asphalt := StandardMaterial3D.new()
+	asphalt.albedo_texture = ASPHALT
+	asphalt.roughness = 1.0
+	asphalt.albedo_color = Color("#9c9c99")
+	asphalt.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	draw_strip(-3.6, 3.6, 0.0, asphalt, 4.0)
+	var paint := StandardMaterial3D.new()
+	paint.albedo_color = Color("#e9e6d4")
+	for side in [-1.0, 1.0]:
+		draw_strip(side * 3.35 - 0.045, side * 3.35 + 0.045, 0.025, paint, 1.0)
+	draw_strip(-0.055, 0.055, 0.025, paint, 1.0, true)
+	var meadow := StandardMaterial3D.new()
+	meadow.albedo_texture = GRASS
+	meadow.roughness = 1.0
+	meadow.albedo_color = Color("#a9b493")
+	meadow.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var edges := PackedFloat32Array([-110, -55, -30, -15, -3.6, 3.6, 15, 30, 55, 110])
+	for i in range(edges.size() - 1):
+		if edges[i] * edges[i + 1] > 0:
+			draw_strip(edges[i], edges[i + 1], -0.04, meadow, 4.0)
+
+func tangent(d: float) -> Vector3:
+	return (road.sample_baked(minf(d + 0.5, road.get_baked_length())) - road.sample_baked(maxf(0.0, d - 0.5))).normalized()
+
+func position_on_route(d: float, offset: float) -> Vector3:
+	var p := road.sample_baked(d)
+	p += tangent(d).cross(Vector3.UP).normalized() * offset
+	var field := maxf(absf(offset) - 3.6, 0.0)
+	p.y += minf(field / 40.0, 1.0) * (0.85 + sin(d / 45.0 + signf(offset)) * 0.75) * field / 12.0
+	return p
+
+func draw_strip(left: float, right: float, lift: float, material: StandardMaterial3D, repeat: float, dashed := false) -> void:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	surface.set_material(material)
+	for i in range(280):
+		if dashed and i % 5 >= 2:
+			continue
+		var start := float(i * 2)
+		for corner in [Vector2(left, start), Vector2(left, start + 2), Vector2(right, start),
+				Vector2(right, start), Vector2(left, start + 2), Vector2(right, start + 2)]:
+			surface.set_normal(Vector3.UP)
+			surface.set_uv(corner / repeat)
+			surface.add_vertex(position_on_route(corner.y, corner.x) + Vector3.UP * lift)
+	var strip := MeshInstance3D.new()
+	strip.mesh = surface.commit()
+	add_child(strip)
+
+func fit_model(scene: PackedScene, parent: Node3D, height: float, face_forward := false) -> void:
+	var model := scene.instantiate() as Node3D
+	parent.add_child(model)
+	var bounds := AABB()
+	var first := true
+	for item in model.find_children("*", "MeshInstance3D", true, false):
+		var part := item as MeshInstance3D
+		var box: AABB = parent.global_transform.affine_inverse() * part.global_transform * part.get_aabb()
+		if first:
+			bounds = box
+			first = false
+		else:
+			bounds = bounds.merge(box)
+	var scale_factor := height / bounds.size.y
+	model.scale *= scale_factor
+	var anchor := Vector3(bounds.get_center().x, bounds.position.y, bounds.get_center().z)
+	model.position -= anchor * scale_factor
+	if face_forward:
+		# Car Kit's front axle is on its positive Z side.
+		model.rotate_y(PI)
+
+func build_world() -> void:
+	var env := Environment.new()
+	env.background_mode = Environment.BG_SKY
+	var sky := Sky.new()
+	var sky_material := ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = Color("#5389b8")
+	sky_material.sky_horizon_color = Color("#dae3d7")
+	sky.sky_material = sky_material
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("#d8e7ec")
+	env.ambient_light_energy = 0.52
+	env.fog_enabled = true
+	env.fog_density = 0.0015
+	env.fog_light_color = Color("#c3d4cd")
+	var world := WorldEnvironment.new()
+	world.environment = env
+	add_child(world)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-42, -29, 0)
+	sun.light_color = Color("#fff0d6")
+	sun.light_energy = 0.85
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 45
+	add_child(sun)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2042
+	for i in range(72):
+		var d := rng.randf_range(3, 555)
+		var offset := rng.randf_range(7, 44) * (-1 if i % 2 else 1)
+		var tree := Node3D.new()
+		add_child(tree)
+		tree.position = position_on_route(d, offset)
+		tree.rotation.y = rng.randf_range(-PI, PI)
+		fit_model(TREE, tree, rng.randf_range(5, 10))
+
+func build_controls() -> void:
+	add_child(hud)
+	var root := Control.new()
+	hud.add_child(root)
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(readout)
+	readout.position = Vector2(20, 12)
+	readout.add_theme_font_size_override("font_size", 20)
+	readout.add_theme_constant_override("outline_size", 5)
+	for key in ["Left", "Right", "Brake", "Drive"]:
+		var b := Button.new()
+		root.add_child(b)
+		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.text = key
+		var right_side: bool = key in ["Brake", "Drive"]
+		b.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT if right_side else Control.PRESET_BOTTOM_LEFT)
+		var x := {"Left":16,"Right":114,"Brake":-212,"Drive":-114}
+		b.offset_left = x[key]
+		b.offset_right = x[key] + 88
+		b.offset_top = -78
+		b.offset_bottom = -16
+		touch_zones[key] = b
+	root.add_child(credits)
+	credits.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	credits.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	credits.offset_left = -290
+	credits.offset_right = -14
+	credits.offset_top = 12
+	credits.text = "Greenvale B01   •   500 m"
+	credits.add_theme_constant_override("outline_size", 4)
+	var info := Button.new()
+	root.add_child(info)
+	info.text = "Credits"
+	info.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	info.offset_left = -90
+	info.offset_right = -14
+	info.offset_top = 42
+	info.offset_bottom = 86
+	var dialog := AcceptDialog.new()
+	root.add_child(dialog)
+	dialog.title = "Greenvale credits"
+	dialog.dialog_text = "Car Kit sedan — Kenney (CC0)\nAsphalt 04 and Grass Ground — Poly Haven (CC0)\nTree low-poly — Ricardo Sanchez (CC BY 4.0)\nsketchfab.com/380660711785\ncreativecommons.org/licenses/by/4.0/"
+	info.pressed.connect(func(): fingers.clear(); dialog.popup_centered())
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			assign_touch(event.index, event.position)
+		else:
+			fingers.erase(event.index)
+	elif event is InputEventScreenDrag:
+		assign_touch(event.index, event.position)
+	elif event is InputEventMouseButton and event.device != InputEvent.DEVICE_ID_EMULATION and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			assign_touch(-1, event.position)
+		else:
+			fingers.erase(-1)
+
+func assign_touch(index: int, pos: Vector2) -> void:
+	fingers.erase(index)
+	for key in touch_zones:
+		if touch_zones[key].get_global_rect().has_point(pos):
+			fingers[index] = key
+			if finished and key == "Drive":
+				reset_drive()
+			return
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		fingers.clear()
+
+func _physics_process(dt: float) -> void:
+	var gas := fingers.values().has("Drive") or Input.is_action_pressed("ui_up")
+	var brake := fingers.values().has("Brake") or Input.is_action_pressed("ui_down")
+	var steer := Input.get_axis("ui_left", "ui_right") + float(fingers.values().has("Right")) - float(fingers.values().has("Left"))
+	if finished and Input.is_action_just_pressed("ui_up"):
+		reset_drive()
+	advance(dt, gas, brake, clampf(steer, -1, 1))
+	if gas and distance_m > 1.0 and not verified_motion:
+		verified_motion = true
+		print("HD_MOVING")
+	if absf(steering) > 0.1 and speed > 1.0 and not verified_steering:
+		verified_steering = true
+		print("HD_STEERING")
+	if brake and verified_motion and speed == 0 and not verified_braking:
+		verified_braking = true
+		print("HD_STOPPED")
+	update_pose(dt)
+
+func advance(dt: float, gas: bool, brake: bool, steer: float) -> void:
+	if finished:
+		return
+	var limit := 12.0 if absf(lateral) > 3.4 else 23.0
+	var acceleration := -11.0 if brake else (4.8 if gas else -1.8)
+	speed = clampf(speed + acceleration * dt, 0, maxf(limit, speed - dt * 4))
+	steering = move_toward(steering, steer * 0.45, 1.4 * dt)
+	lateral = clampf(lateral + sin(steering) * speed * dt, -5.5, 5.5)
+	distance_m = minf(LENGTH, distance_m + cos(steering) * speed * dt)
+	if distance_m >= LENGTH:
+		finished = true
+		print("HD_ARRIVED_500M")
+		speed = 0.0
+
+func update_pose(dt: float) -> void:
+	car.position = position_on_route(distance_m, lateral) + Vector3.UP * 0.06
+	var heading := tangent(distance_m).rotated(Vector3.UP, -steering)
+	car.look_at(car.position + heading, Vector3.UP)
+	for wheel in wheels:
+		wheel.rotate_object_local(Vector3.RIGHT, -speed * dt / 0.37)
+	var eye := car.position - tangent(distance_m) * 6.3 + Vector3.UP * 3.0
+	camera.position = camera.position.lerp(eye, minf(1, dt * 7))
+	camera.look_at(car.position + tangent(distance_m) * 4.7 + Vector3.UP * 0.8)
+	readout.text = "Greenvale arrival   •   Drive to restart" if finished else "%d km/h   ·   %d / 500 m" % [roundi(speed * 3.6), int(distance_m)]
+
+func reset_drive() -> void:
+	distance_m = 0
+	speed = 0
+	steering = 0
+	lateral = 1.7
+	finished = false
+	verified_motion = false
+	verified_steering = false
+	verified_braking = false
+	print("HD_RESTARTED")
+
+func verify_drive() -> void:
+	for i in range(120):
+		advance(1.0/60, true, false, 0.4)
+	var accelerated := speed > 7.0 and lateral > 2.0
+	var before := speed
+	advance(0.2, false, true, 0)
+	var brakes_work := speed < before
+	for i in range(3600):
+		advance(1.0/60, true, false, 0)
+	var completed := finished and distance_m == LENGTH
+	reset_drive()
+	if accelerated and brakes_work and completed and distance_m == 0:
+		print("HD_ROUTE_OK")
+		get_tree().quit(0)
+	else:
+		get_tree().quit(1)

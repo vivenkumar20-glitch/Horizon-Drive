@@ -1,5 +1,7 @@
 # Horizon Drive
 
-Horizon Drive is a planned Android road-trip game. This M0/M1 checkout contains a single interactive build probe. On a phone, open the approved preview in landscape and tap **Horizon Drive · Tap to test**. Success changes the button to **Input received**.
+Greenvale B01 is a 500 m countryside driving prototype for landscape phones. Hold **Drive** to accelerate, hold **Left** or **Right** to steer, and hold **Brake** to stop. A second finger can steer while the first holds the accelerator. Leaving the asphalt slows the car. The distance counter marks the end of the route. Press **Drive** there to start again. A keyboard can use the arrow keys.
 
-See [the phone runbook](docs/RUNBOOK.md), [milestone backlog](docs/MILESTONES.md) and [master plan](docs/MASTER_PLAN.md).
+The prototype uses a licensed generic sedan and roadside trees with photographed asphalt and meadow textures. Credits are available in the game. The first slice uses assisted, route-relative handling. Detailed suspension, final environment art and physical-device performance measurements are further milestones.
+
+See the [phone runbook](docs/RUNBOOK.md), [milestones](docs/MILESTONES.md), [asset notices](THIRD_PARTY_NOTICES.md) and [master plan](docs/MASTER_PLAN.md).

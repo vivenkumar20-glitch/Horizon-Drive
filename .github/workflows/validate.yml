@@ -1,4 +1,4 @@
-name: M1 verification
+name: Greenvale verification
 on:
   pull_request:
     paths: ['game/**', 'tools/**', 'assets/manifests/**', '.github/workflows/**']
@@ -40,7 +40,7 @@ jobs:
           CHROME="$(command -v google-chrome)" "$RUNNER_TEMP/browser-test/bin/python" tools/browser_smoke.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: M1-smoke
+          name: Greenvale-B01
           path: build/
           retention-days: 1
           if-no-files-found: error
