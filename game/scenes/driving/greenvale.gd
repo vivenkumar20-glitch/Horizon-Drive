@@ -28,7 +28,10 @@ func _ready() -> void:
 	build_route()
 	build_world()
 	add_child(car)
-	fit_model(SEDAN, car, 1.56, true)
+	var sedan := SEDAN.instantiate() as Node3D
+	car.add_child(sedan)
+	# The camera target sits 6 cm above the surface. Keep tire contact at road height.
+	sedan.position.y = -0.06
 	for wheel in car.find_children("wheel-*", "Node3D", true, false):
 		wheels.append(wheel)
 	add_child(camera)
@@ -56,44 +59,49 @@ func build_route() -> void:
 	for side in [-1.0, 1.0]:
 		draw_strip(side * 3.35 - 0.045, side * 3.35 + 0.045, 0.025, paint, 1.0)
 	draw_strip(-0.055, 0.055, 0.025, paint, 1.0, true)
-	var meadow := StandardMaterial3D.new()
-	meadow.albedo_texture = GRASS
-	meadow.roughness = 1.0
-	meadow.albedo_color = Color("#a9b493")
-	meadow.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var meadow := ShaderMaterial.new()
+	meadow.shader = preload("res://scenes/driving/meadow.gdshader")
+	meadow.set_shader_parameter("turf", GRASS)
+	meadow.set_shader_parameter("aggregate", ASPHALT)
 	var edges := PackedFloat32Array([-110, -55, -30, -15, -3.6, 3.6, 15, 30, 55, 110])
 	for i in range(edges.size() - 1):
 		if edges[i] * edges[i + 1] > 0:
-			draw_strip(edges[i], edges[i + 1], -0.04, meadow, 4.0)
+			draw_strip(edges[i], edges[i + 1], 0.0, meadow, 4.0)
 
 func tangent(d: float) -> Vector3:
 	return (road.sample_baked(minf(d + 0.5, road.get_baked_length())) - road.sample_baked(maxf(0.0, d - 0.5))).normalized()
 
 func position_on_route(d: float, offset: float) -> Vector3:
-	var p := road.sample_baked(d)
-	p += tangent(d).cross(Vector3.UP).normalized() * offset
+	# Negative stations belong only to the mesh behind the chase camera.
+	var station := maxf(d, 0.0)
+	var direction := tangent(station)
+	var p := road.sample_baked(station) + direction * minf(d, 0.0)
+	p += direction.cross(Vector3.UP).normalized() * offset
 	var field := maxf(absf(offset) - 3.6, 0.0)
 	p.y += minf(field / 40.0, 1.0) * (0.85 + sin(d / 45.0 + signf(offset)) * 0.75) * field / 12.0
 	return p
 
-func draw_strip(left: float, right: float, lift: float, material: StandardMaterial3D, repeat: float, dashed := false) -> void:
+func draw_strip(left: float, right: float, lift: float, material: Material, repeat: float, dashed := false) -> void:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	surface.set_material(material)
-	for i in range(280):
-		if dashed and i % 5 >= 2:
+	# Twelve 2 m sections continue the existing surface and UVs behind spawn.
+	for i in range(-12, 280):
+		if dashed and posmod(i, 5) >= 2:
 			continue
 		var start := float(i * 2)
 		for corner in [Vector2(left, start), Vector2(left, start + 2), Vector2(right, start),
 				Vector2(right, start), Vector2(left, start + 2), Vector2(right, start + 2)]:
-			surface.set_normal(Vector3.UP)
+			var across := position_on_route(corner.y, corner.x + 0.25) - position_on_route(corner.y, corner.x - 0.25)
+			var along := position_on_route(corner.y + 0.25, corner.x) - position_on_route(corner.y - 0.25, corner.x)
+			surface.set_normal(across.cross(along).normalized())
 			surface.set_uv(corner / repeat)
 			surface.add_vertex(position_on_route(corner.y, corner.x) + Vector3.UP * lift)
 	var strip := MeshInstance3D.new()
 	strip.mesh = surface.commit()
 	add_child(strip)
 
-func fit_model(scene: PackedScene, parent: Node3D, height: float, face_forward := false) -> void:
+func fit_model(scene: PackedScene, parent: Node3D, height: float) -> void:
 	var model := scene.instantiate() as Node3D
 	parent.add_child(model)
 	var bounds := AABB()
@@ -110,9 +118,6 @@ func fit_model(scene: PackedScene, parent: Node3D, height: float, face_forward :
 	model.scale *= scale_factor
 	var anchor := Vector3(bounds.get_center().x, bounds.position.y, bounds.get_center().z)
 	model.position -= anchor * scale_factor
-	if face_forward:
-		# Car Kit's front axle is on its positive Z side.
-		model.rotate_y(PI)
 
 func build_world() -> void:
 	var env := Environment.new()
@@ -144,6 +149,16 @@ func build_world() -> void:
 	for i in range(72):
 		var d := rng.randf_range(3, 555)
 		var offset := rng.randf_range(7, 44) * (-1 if i % 2 else 1)
+		# Gather the bend trees at field boundaries, keeping each bank open in turn.
+		if d >= 90.0 and d <= 220.0:
+			var along_group := fposmod(d, 18.0) - 9.0
+			var depth := fposmod(absf(offset), 12.0)
+			if offset < 0.0:
+				d = (112.0 if d < 147.0 else 193.0) + along_group
+				offset = -(10.0 + depth)
+			else:
+				d = (144.0 if d < 170.0 else 211.0) + along_group
+				offset = 16.0 + depth
 		var tree := Node3D.new()
 		add_child(tree)
 		tree.position = position_on_route(d, offset)
@@ -192,7 +207,7 @@ func build_controls() -> void:
 	var dialog := AcceptDialog.new()
 	root.add_child(dialog)
 	dialog.title = "Greenvale credits"
-	dialog.dialog_text = "Car Kit sedan — Kenney (CC0)\nAsphalt 04 and Grass Ground — Poly Haven (CC0)\nTree low-poly — Ricardo Sanchez (CC BY 4.0)\nsketchfab.com/380660711785\ncreativecommons.org/licenses/by/4.0/"
+	dialog.dialog_text = "Electric sedan — Innerscene (CC0)\nAsphalt 04 and Grass Ground — Poly Haven (CC0)\nTree low-poly — Ricardo Sanchez (CC BY 4.0)\nsketchfab.com/380660711785\ncreativecommons.org/licenses/by/4.0/"
 	info.pressed.connect(func(): fingers.clear(); dialog.popup_centered())
 
 func _input(event: InputEvent) -> void:
@@ -259,7 +274,7 @@ func update_pose(dt: float) -> void:
 	var heading := tangent(distance_m).rotated(Vector3.UP, -steering)
 	car.look_at(car.position + heading, Vector3.UP)
 	for wheel in wheels:
-		wheel.rotate_object_local(Vector3.RIGHT, -speed * dt / 0.37)
+		wheel.rotate_object_local(Vector3.RIGHT, -speed * dt / 0.355)
 	var eye := car.position - tangent(distance_m) * 6.3 + Vector3.UP * 3.0
 	camera.position = camera.position.lerp(eye, minf(1, dt * 7))
 	camera.look_at(car.position + tangent(distance_m) * 4.7 + Vector3.UP * 0.8)
@@ -274,6 +289,7 @@ func reset_drive() -> void:
 	verified_motion = false
 	verified_steering = false
 	verified_braking = false
+	update_pose(1.0)  # Reset the existing chase camera along with the car.
 	print("HD_RESTARTED")
 
 func verify_drive() -> void:

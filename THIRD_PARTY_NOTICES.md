@@ -4,7 +4,7 @@ The smoke scene uses built-in Godot controls. Godot Engine and its bundled libra
 
 ## Greenvale driving prototype
 
-The sedan comes from Kenney's Car Kit 3.1 (CC0). The model retains its embedded palette and wheel meshes. [Creator and license](https://kenney.nl/assets/car-kit)
+The unbranded electric sedan is an original Innerscene model released under CC0. Greenvale uses the original geometry with grouped wheel pivots, solid PBR materials and steel-blue paint. [Creator and redistribution license](https://www.innerscene.com/tools/library/3d-parts/electric-performance-sedan-four-doors-generic-white-v2-812a4012)
 
 “tree low-poly” is by Ricardo Sanchez, licensed under CC BY 4.0. The original glTF, buffer and textures are included unchanged. Game instances vary in scale and rotation. [Original model](https://sketchfab.com/3d-models/tree-low-poly-4cd243eb74c74b3ea2190ebcec0439fb) · [Author](https://sketchfab.com/380660711785) · [License](https://creativecommons.org/licenses/by/4.0/)
 

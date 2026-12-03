@@ -1,15 +1,17 @@
 [
   {
     "id": "sedan",
-    "author": "Kenney",
-    "source": "https://kenney.nl/assets/car-kit",
+    "author": "Innerscene",
+    "source": "https://www.innerscene.com/tools/library/3d-parts/electric-performance-sedan-four-doors-generic-white-v2-812a4012",
     "license": "CC0-1.0",
     "files": [
       {
         "path": "game/assets/vehicles/sedan.glb",
-        "url": "https://raw.githubusercontent.com/Arslan12216775/kenney_car-kit/153591d606970058a4d0e44aeadf435c2d3f89ed/Models/GLB%20format/sedan.glb",
-        "sha256": "f21b5f04b2f6139ab2a7ccb7a4e6381b19cd38c7943ef7a00d0e0f708e4f5af3",
-        "bytes": 184504
+        "url": "https://www.innerscene.com/api/library/electric-performance-sedan-four-doors-generic-white-v2-812a4012/download",
+        "sha256": "e74b006309955cf3ecf90c198038c7cca99431c159991dae33d9c377351132dc",
+        "bytes": 528000,
+        "original_sha256": "3859db49ad48d9fbf0289ffe65e9f8e3f3c925a83c8f9c36a938284c4ea4b1fe",
+        "processing": "tools/assethub/prepare_sedan.py"
       }
     ]
   },
