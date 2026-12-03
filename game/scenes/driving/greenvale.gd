@@ -59,11 +59,10 @@ func build_route() -> void:
 	for side in [-1.0, 1.0]:
 		draw_strip(side * 3.35 - 0.045, side * 3.35 + 0.045, 0.025, paint, 1.0)
 	draw_strip(-0.055, 0.055, 0.025, paint, 1.0, true)
-	var meadow := StandardMaterial3D.new()
-	meadow.albedo_texture = GRASS
-	meadow.roughness = 1.0
-	meadow.albedo_color = Color("#a9b493")
-	meadow.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var meadow := ShaderMaterial.new()
+	meadow.shader = preload("res://scenes/driving/meadow.gdshader")
+	meadow.set_shader_parameter("turf", GRASS)
+	meadow.set_shader_parameter("aggregate", ASPHALT)
 	var edges := PackedFloat32Array([-110, -55, -30, -15, -3.6, 3.6, 15, 30, 55, 110])
 	for i in range(edges.size() - 1):
 		if edges[i] * edges[i + 1] > 0:
@@ -82,7 +81,7 @@ func position_on_route(d: float, offset: float) -> Vector3:
 	p.y += minf(field / 40.0, 1.0) * (0.85 + sin(d / 45.0 + signf(offset)) * 0.75) * field / 12.0
 	return p
 
-func draw_strip(left: float, right: float, lift: float, material: StandardMaterial3D, repeat: float, dashed := false) -> void:
+func draw_strip(left: float, right: float, lift: float, material: Material, repeat: float, dashed := false) -> void:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	surface.set_material(material)
@@ -93,7 +92,9 @@ func draw_strip(left: float, right: float, lift: float, material: StandardMateri
 		var start := float(i * 2)
 		for corner in [Vector2(left, start), Vector2(left, start + 2), Vector2(right, start),
 				Vector2(right, start), Vector2(left, start + 2), Vector2(right, start + 2)]:
-			surface.set_normal(Vector3.UP)
+			var across := position_on_route(corner.y, corner.x + 0.25) - position_on_route(corner.y, corner.x - 0.25)
+			var along := position_on_route(corner.y + 0.25, corner.x) - position_on_route(corner.y - 0.25, corner.x)
+			surface.set_normal(across.cross(along).normalized())
 			surface.set_uv(corner / repeat)
 			surface.add_vertex(position_on_route(corner.y, corner.x) + Vector3.UP * lift)
 	var strip := MeshInstance3D.new()
@@ -148,6 +149,16 @@ func build_world() -> void:
 	for i in range(72):
 		var d := rng.randf_range(3, 555)
 		var offset := rng.randf_range(7, 44) * (-1 if i % 2 else 1)
+		# Gather the bend trees at field boundaries, keeping each bank open in turn.
+		if d >= 90.0 and d <= 220.0:
+			var along_group := fposmod(d, 18.0) - 9.0
+			var depth := fposmod(absf(offset), 12.0)
+			if offset < 0.0:
+				d = (112.0 if d < 147.0 else 193.0) + along_group
+				offset = -(10.0 + depth)
+			else:
+				d = (144.0 if d < 170.0 else 211.0) + along_group
+				offset = 16.0 + depth
 		var tree := Node3D.new()
 		add_child(tree)
 		tree.position = position_on_route(d, offset)
