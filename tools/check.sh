@@ -29,7 +29,7 @@ run_editor() {
 run_editor build/texture-import.log xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --path game --import
 run_editor build/import.log godot --headless --path game --import
 timeout 30 godot --headless --path game -- --verify | tee build/smoke.log
-grep -Fx HD_INPUT_OK build/smoke.log
+grep -Fx HD_ROUTE_OK build/smoke.log
 run_editor build/web-export.log godot --headless --path game --export-release Web
 test -s build/web/index.html && test -s build/web/index.wasm && test -s build/web/index.pck
 export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$root/debug.keystore"
