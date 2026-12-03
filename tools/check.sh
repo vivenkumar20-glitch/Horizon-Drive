@@ -20,22 +20,24 @@ java -version
 run_editor() {
   local logfile="$1"
   shift
-  godot --headless --path game "$@" 2>&1 | tee "$logfile"
+  "$@" 2>&1 | tee "$logfile"
   if grep -E '^(SCRIPT ERROR|ERROR):' "$logfile"; then
     return 1
   fi
 }
-run_editor build/import.log --import
+# Godot 4.4 serializes embedded GLTF textures through the rendering backend.
+run_editor build/texture-import.log xvfb-run -a godot --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --path game --import
+run_editor build/import.log godot --headless --path game --import
 timeout 30 godot --headless --path game -- --verify | tee build/smoke.log
 grep -Fx HD_INPUT_OK build/smoke.log
-run_editor build/web-export.log --export-release Web
+run_editor build/web-export.log godot --headless --path game --export-release Web
 test -s build/web/index.html && test -s build/web/index.wasm && test -s build/web/index.pck
 export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$root/debug.keystore"
 export GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android
 if [[ ! -f "$GODOT_ANDROID_KEYSTORE_DEBUG_PATH" ]]; then
   keytool -genkeypair -keystore "$GODOT_ANDROID_KEYSTORE_DEBUG_PATH" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 30 -dname CN=Smoke
 fi
-run_editor build/android-export.log --export-debug Android
+run_editor build/android-export.log godot --headless --path game --export-debug Android
 apk=build/android/horizon-debug.apk
 bt="$ANDROID_HOME/build-tools/34.0.0"
 "$bt/apksigner" verify --verbose "$apk"

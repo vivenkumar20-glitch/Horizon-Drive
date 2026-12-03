@@ -14,3 +14,5 @@ The optional browser probe requires Chromium with SwiftShader and Python Playwri
 Downloads are pinned in `tools/toolchain.lock.json`. Permit HTTPS to github.com, release-assets.githubusercontent.com and dl.google.com for bootstrap. GitHub Actions needs its normal artifact, cache and token endpoints. The browser harness installs Playwright via pypi.org and files.pythonhosted.org on CI. Keep transfers and Actions storage within included quotas. Only the editor archive is cached. No service runs continuously.
 
 No billing, repository settings, assets, software license or release are provisioned by these scripts. Blender, FFmpeg and Git versions in the lock record the inspected authoring environment. They are unnecessary for a clean smoke export. SDK and Java downloads remain subject to their upstream terms.
+
+The licensed glTF import needs Mesa OpenGL, Xvfb and xauth on the Linux build host. The first import uses a virtual display to serialize embedded textures. A second import verifies the headless path.
