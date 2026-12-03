@@ -28,7 +28,10 @@ func _ready() -> void:
 	build_route()
 	build_world()
 	add_child(car)
-	fit_model(SEDAN, car, 1.56, true)
+	var sedan := SEDAN.instantiate() as Node3D
+	car.add_child(sedan)
+	# The camera target sits 6 cm above the surface. Keep tire contact at road height.
+	sedan.position.y = -0.06
 	for wheel in car.find_children("wheel-*", "Node3D", true, false):
 		wheels.append(wheel)
 	add_child(camera)
@@ -93,7 +96,7 @@ func draw_strip(left: float, right: float, lift: float, material: StandardMateri
 	strip.mesh = surface.commit()
 	add_child(strip)
 
-func fit_model(scene: PackedScene, parent: Node3D, height: float, face_forward := false) -> void:
+func fit_model(scene: PackedScene, parent: Node3D, height: float) -> void:
 	var model := scene.instantiate() as Node3D
 	parent.add_child(model)
 	var bounds := AABB()
@@ -110,9 +113,6 @@ func fit_model(scene: PackedScene, parent: Node3D, height: float, face_forward :
 	model.scale *= scale_factor
 	var anchor := Vector3(bounds.get_center().x, bounds.position.y, bounds.get_center().z)
 	model.position -= anchor * scale_factor
-	if face_forward:
-		# Car Kit's front axle is on its positive Z side.
-		model.rotate_y(PI)
 
 func build_world() -> void:
 	var env := Environment.new()
@@ -192,7 +192,7 @@ func build_controls() -> void:
 	var dialog := AcceptDialog.new()
 	root.add_child(dialog)
 	dialog.title = "Greenvale credits"
-	dialog.dialog_text = "Car Kit sedan — Kenney (CC0)\nAsphalt 04 and Grass Ground — Poly Haven (CC0)\nTree low-poly — Ricardo Sanchez (CC BY 4.0)\nsketchfab.com/380660711785\ncreativecommons.org/licenses/by/4.0/"
+	dialog.dialog_text = "Electric sedan — Innerscene (CC0)\nAsphalt 04 and Grass Ground — Poly Haven (CC0)\nTree low-poly — Ricardo Sanchez (CC BY 4.0)\nsketchfab.com/380660711785\ncreativecommons.org/licenses/by/4.0/"
 	info.pressed.connect(func(): fingers.clear(); dialog.popup_centered())
 
 func _input(event: InputEvent) -> void:
@@ -259,7 +259,7 @@ func update_pose(dt: float) -> void:
 	var heading := tangent(distance_m).rotated(Vector3.UP, -steering)
 	car.look_at(car.position + heading, Vector3.UP)
 	for wheel in wheels:
-		wheel.rotate_object_local(Vector3.RIGHT, -speed * dt / 0.37)
+		wheel.rotate_object_local(Vector3.RIGHT, -speed * dt / 0.355)
 	var eye := car.position - tangent(distance_m) * 6.3 + Vector3.UP * 3.0
 	camera.position = camera.position.lerp(eye, minf(1, dt * 7))
 	camera.look_at(car.position + tangent(distance_m) * 4.7 + Vector3.UP * 0.8)
