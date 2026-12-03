@@ -1,0 +1,64 @@
+name: M1 verification
+on:
+  pull_request:
+    paths: ['game/**', 'tools/**', 'assets/manifests/**', '.github/workflows/**']
+  workflow_dispatch:
+    inputs:
+      deploy_preview:
+        description: Deploy this verified main build to the configured Pages site
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: m1-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    if: github.event.repository.visibility == 'public' || github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check infrastructure manifests
+        run: python3 -c "import json,pathlib; assert all(json.loads(p.read_text()) == [] for p in pathlib.Path('assets/manifests').glob('*.json'))"
+      - uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: .tools/downloads/editor
+          key: godot-editor-${{ runner.os }}-${{ hashFiles('tools/toolchain.lock.json') }}
+      - run: tools/bootstrap.sh && tools/check.sh
+      - name: Verify touchscreen input in Chromium
+        run: |
+          python3 -m venv "$RUNNER_TEMP/browser-test"
+          "$RUNNER_TEMP/browser-test/bin/pip" install --require-hashes -r tools/browser-requirements.txt
+          CHROME="$(command -v google-chrome)" "$RUNNER_TEMP/browser-test/bin/python" tools/browser_smoke.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: M1-smoke
+          path: build/
+          retention-days: 1
+          if-no-files-found: error
+      - if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.deploy_preview
+        run: tar -C build/web -cf "$RUNNER_TEMP/artifact.tar" .
+      - if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.deploy_preview
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: github-pages
+          path: ${{ runner.temp }}/artifact.tar
+          retention-days: 1
+  preview:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.deploy_preview
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - id: publish
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
