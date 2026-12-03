@@ -1,3 +1,11 @@
 # Third-party notices
 
-The smoke scene uses built-in Godot controls. Godot Engine and its bundled libraries retain their respective notices. Consult the matching engine distribution and https://godotengine.org/license/ before distributing an export. Production asset manifests are empty.
+The smoke scene uses built-in Godot controls. Godot Engine and its bundled libraries retain their respective notices. Consult the matching engine distribution and https://godotengine.org/license/ before distributing an export. See the reviewed asset manifest for the prototype inventory.
+
+## Greenvale driving prototype
+
+The sedan comes from Kenney's Car Kit 3.1 (CC0). The model retains its embedded palette and wheel meshes. [Creator and license](https://kenney.nl/assets/car-kit)
+
+“tree low-poly” is by Ricardo Sanchez, licensed under CC BY 4.0. The original glTF, buffer and textures are included unchanged. Game instances vary in scale and rotation. [Original model](https://sketchfab.com/3d-models/tree-low-poly-4cd243eb74c74b3ea2190ebcec0439fb) · [Author](https://sketchfab.com/380660711785) · [License](https://creativecommons.org/licenses/by/4.0/)
+
+Asphalt 04 and Grass Ground are CC0 photographs from Poly Haven. Download metadata was provided by the Poly Haven API. [Asphalt 04](https://polyhaven.com/a/asphalt_04) · [Grass Ground](https://polyhaven.com/a/grass_ground) · [Asset license](https://polyhaven.com/license)
