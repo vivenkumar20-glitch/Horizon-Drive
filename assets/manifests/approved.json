@@ -1,1 +1,76 @@
-[]
+[
+  {
+    "id": "sedan",
+    "author": "Kenney",
+    "source": "https://kenney.nl/assets/car-kit",
+    "license": "CC0-1.0",
+    "files": [
+      {
+        "path": "game/assets/vehicles/sedan.glb",
+        "url": "https://raw.githubusercontent.com/Arslan12216775/kenney_car-kit/153591d606970058a4d0e44aeadf435c2d3f89ed/Models/GLB%20format/sedan.glb",
+        "sha256": "f21b5f04b2f6139ab2a7ccb7a4e6381b19cd38c7943ef7a00d0e0f708e4f5af3",
+        "bytes": 184504
+      }
+    ]
+  },
+  {
+    "id": "roadside-tree",
+    "author": "Ricardo Sanchez",
+    "source": "https://sketchfab.com/3d-models/tree-low-poly-4cd243eb74c74b3ea2190ebcec0439fb",
+    "license": "CC-BY-4.0",
+    "files": [
+      {
+        "path": "game/assets/vegetation/tree/scene.gltf",
+        "url": "https://raw.githubusercontent.com/godotengine/godot-demo-projects/281a99f02178db944bcddef39aa694e3bfbe354a/3d/truck_town/town/tree/scene.gltf",
+        "sha256": "b0b22a795e93078409461a9e415d391ddb29995d1e5d8d60df5b19a29f4f6cbf",
+        "bytes": 6292
+      },
+      {
+        "path": "game/assets/vegetation/tree/scene.bin",
+        "url": "https://raw.githubusercontent.com/godotengine/godot-demo-projects/281a99f02178db944bcddef39aa694e3bfbe354a/3d/truck_town/town/tree/scene.bin",
+        "sha256": "4868d01fc024ecd0b6d514bbac3012826fcb1a2aabc62a0ea1d50a44734ef18a",
+        "bytes": 44632
+      },
+      {
+        "path": "game/assets/vegetation/tree/textures/Leav_material_baseColor.png",
+        "url": "https://raw.githubusercontent.com/godotengine/godot-demo-projects/281a99f02178db944bcddef39aa694e3bfbe354a/3d/truck_town/town/tree/textures/Leav_material_baseColor.png",
+        "sha256": "5abf1491f1fce3fddb1d3977d5e008387fd81ba156094c1ef2006366f1f3e83b",
+        "bytes": 669312
+      },
+      {
+        "path": "game/assets/vegetation/tree/textures/tree_material_baseColor.jpeg",
+        "url": "https://raw.githubusercontent.com/godotengine/godot-demo-projects/281a99f02178db944bcddef39aa694e3bfbe354a/3d/truck_town/town/tree/textures/tree_material_baseColor.jpeg",
+        "sha256": "d3abe834286f109438ea6a6c8f50db528f76a8c13b19deca823e592c472d9319",
+        "bytes": 1175491
+      }
+    ]
+  },
+  {
+    "id": "asphalt_04",
+    "author": "Jenelle van Heerden and Sergej Majboroda",
+    "source": "https://polyhaven.com/a/asphalt_04",
+    "license": "CC0-1.0",
+    "files": [
+      {
+        "path": "game/assets/textures/asphalt.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_04/asphalt_04_diff_1k.jpg",
+        "sha256": "837a78bb1e94864c221f847c85480484e953a9ee958772481dd2c501e18def2e",
+        "bytes": 880083
+      }
+    ]
+  },
+  {
+    "id": "grass_ground",
+    "author": "Poly Haven",
+    "source": "https://polyhaven.com/a/grass_ground",
+    "license": "CC0-1.0",
+    "files": [
+      {
+        "path": "game/assets/textures/grass.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grass_ground/grass_ground_diff_1k.jpg",
+        "sha256": "a79cc5ed65af0f80261b39a383b64a8c5272c5144d724deb43dbc29f0e4cd19b",
+        "bytes": 876584
+      }
+    ]
+  }
+]
