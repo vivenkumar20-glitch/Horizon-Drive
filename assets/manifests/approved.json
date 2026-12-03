@@ -74,5 +74,81 @@
         "bytes": 876584
       }
     ]
+  },
+  {
+    "id": "farm-fence",
+    "author": "Quaternius (mesh), Rob Tuytel (timber)",
+    "source": "https://poly.pizza/m/e02PFKKhbr",
+    "license": "CC0-1.0",
+    "modifications": "Original farm fence geometry with UVs aligned along rails and posts. External 512 px Rough Wood photograph. A second panel omits the shared end post at joined sections.",
+    "sources": [
+      {
+        "url": "https://static.poly.pizza/ee42b0f4-fbcd-425f-804e-02d791bc35f6.glb",
+        "sha256": "0c35f9fb6b9ff69501463834e3f6cf7d565979aa4caae19445344d87400c70c8",
+        "bytes": 10616
+      },
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_wood/rough_wood_diff_1k.jpg",
+        "sha256": "abc46d8e3163d911220f4ec3a4043b68d2b0c6d750513f80871211acfefb2a98",
+        "bytes": 567074
+      }
+    ],
+    "files": [
+      {
+        "path": "game/assets/landmarks/farm-fence.glb",
+        "url": "https://static.poly.pizza/ee42b0f4-fbcd-425f-804e-02d791bc35f6.glb",
+        "sha256": "b3d707ca37e0005739ce860e412bff63b355828f737d146fabcd97a1dfba5d27",
+        "bytes": 14800
+      },
+      {
+        "path": "game/assets/landmarks/farm-fence_0.jpg",
+        "bytes": 59530,
+        "sha256": "7c742765b06fa54944c9130c74ec6a6a8725a7747ccce22e666874bcd66d01a8",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_wood/rough_wood_diff_1k.jpg"
+      }
+    ]
+  },
+  {
+    "id": "field-grass",
+    "author": "Rob Tuytel and Rico Cilliers",
+    "source": "https://polyhaven.com/a/grass_medium_01",
+    "license": "CC0-1.0",
+    "modifications": "One tall_b tuft, 310 triangles. External 512 px diffuse and opacity, alpha-tested.",
+    "sources": [
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/grass_medium_01/grass_medium_01_1k.gltf",
+        "sha256": "3e5e2a314c94e16de54fd7c28e41709731fbd2b1613ab539f1544f622ddb6a85",
+        "bytes": 27110
+      },
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/grass_medium_01/grass_medium_01.bin",
+        "sha256": "f4587cabdb96a2e96d8be644923dc954a248edfaaa717a0ff224cacb898bee1f",
+        "bytes": 1006632
+      },
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/grass_medium_01/grass_medium_01_diff_1k.jpg",
+        "sha256": "71495bd6a11fddcab0aaff38246fea1a7b802a705483f1c7cbca53955daa8050",
+        "bytes": 395673
+      },
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/grass_medium_01/grass_medium_01_alpha_1k.png",
+        "sha256": "711a8e49af758d6a6ce1f610db858899a27be19da6d1866bd35c13bc7b8ffeff",
+        "bytes": 648718
+      }
+    ],
+    "files": [
+      {
+        "path": "game/assets/landmarks/field-grass.glb",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/grass_medium_01/grass_medium_01_1k.gltf",
+        "sha256": "132348627caed7940310f79d2dc713cf85ca266edda4dc6d4555ea5adcc1163a",
+        "bytes": 14384
+      },
+      {
+        "path": "game/assets/landmarks/field-grass_0.png",
+        "bytes": 303454,
+        "sha256": "d4c9a57087a0b27d9df75d5947e89f23abc808127f9be7d5baf08e5edb917733",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/grass_medium_01/grass_medium_01_diff_1k.jpg"
+      }
+    ]
   }
 ]
