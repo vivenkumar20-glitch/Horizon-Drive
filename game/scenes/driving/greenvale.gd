@@ -37,12 +37,18 @@ var rail_shadow_batches: Array[MultiMeshInstance3D] = []
 var rail_shadow_spans: Array[Vector2] = []
 var last_shadow_station := -1000.0
 var full_quality_test := false
+var smooth_graphics := false
+var graphics_button: Button
 var pause_layer: Control
 var pause_panel: Panel
 var credit_panel: Panel
 
 func _ready() -> void:
 	full_quality_test = "--rail-perf-baseline" in OS.get_cmdline_user_args()
+	if OS.has_feature("web"):
+		var preferences := ConfigFile.new()
+		if preferences.load("user://graphics.cfg") == OK:
+			smooth_graphics = bool(preferences.get_value("graphics", "smooth", false))
 	build_route()
 	build_world()
 	add_child(car)
@@ -71,7 +77,20 @@ func apply_web_render_scale() -> void:
 	if pixels.x <= 0.0 or pixels.y <= 0.0:
 		return
 	# Scale only the 3D render buffer, not the HUD or touch targets.
-	get_viewport().scaling_3d_scale = clampf(minf(960.0 / pixels.x, 540.0 / pixels.y), 0.72, 1.0)
+	if full_quality_test:
+		return
+	var target := Vector2(960.0, 540.0) if smooth_graphics else Vector2(1200.0, 675.0)
+	var floor_scale := 0.72 if smooth_graphics else 0.86
+	get_viewport().scaling_3d_scale = clampf(minf(target.x / pixels.x, target.y / pixels.y), floor_scale, 1.0)
+
+func switch_graphics_preset() -> void:
+	smooth_graphics = not smooth_graphics
+	graphics_button.text = "Graphics: Smooth" if smooth_graphics else "Graphics: Sharper"
+	apply_web_render_scale()
+	var config := ConfigFile.new()
+	config.set_value("graphics", "smooth", smooth_graphics)
+	config.save("user://graphics.cfg")
+	print("HD_GRAPHICS_SMOOTH" if smooth_graphics else "HD_GRAPHICS_SHARPER")
 
 func update_rail_shadow_budget() -> void:
 	if full_quality_test or absf(distance_m - last_shadow_station) < 5.0:
@@ -486,6 +505,9 @@ func build_pause(root: Control) -> void:
 	var resume := menu_button(pause_panel, "Resume", 66)
 	var restart := menu_button(pause_panel, "Restart drive", 112)
 	var info := menu_button(pause_panel, "Credits", 158)
+	if OS.has_feature("web"):
+		graphics_button = menu_button(pause_panel, "Graphics: Smooth" if smooth_graphics else "Graphics: Sharper", 202)
+		graphics_button.pressed.connect(switch_graphics_preset)
 	resume.pressed.connect(func(): set_drive_paused(false))
 	restart.pressed.connect(func():
 		reset_drive()

@@ -41,6 +41,10 @@ try:
         page.screenshot(path=root / "build/greenvale-spawn.png")
         with signal("HD_PAUSED"):
             tap(760, 64)
+        with signal("HD_GRAPHICS_SMOOTH"):
+            tap(400, 321)
+        with signal("HD_GRAPHICS_SHARPER"):
+            tap(400, 321)
         with signal("HD_CREDITS"):
             tap(400, 277)
         with signal("HD_PAUSE_MENU"):
@@ -126,7 +130,7 @@ try:
 
         import json
         perf = {profile: render_probe(profile) for profile in ("baseline", "optimized")}
-        assert perf["baseline"]["scale"] == 1.0 and 0.70 <= perf["optimized"]["scale"] < 1.0, perf
+        assert perf["baseline"]["scale"] == 1.0 and 0.86 <= perf["optimized"]["scale"] < 1.0, perf
         (root / "build/greenvale-frame-pacing.json").write_text(json.dumps(perf, indent=2) + "\n")
         print("Greenvale high-DPI SwiftShader frame timings (not a real-phone benchmark)", perf)
         browser.close()
