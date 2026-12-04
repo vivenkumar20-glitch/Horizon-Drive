@@ -14,6 +14,7 @@ var lateral := 1.7
 var steering := 0.0
 var wheels: Array[Node3D] = []
 var car := Node3D.new()
+var rear_detail := preload("res://scenes/driving/sedan_details.gd").new()
 var camera := Camera3D.new()
 var hud := CanvasLayer.new()
 var readout := Label.new()
@@ -33,6 +34,7 @@ func _ready() -> void:
 	car.add_child(sedan)
 	# The camera target sits 6 cm above the surface. Keep tire contact at road height.
 	sedan.position.y = -0.06
+	rear_detail.attach(sedan)
 	for wheel in car.find_children("wheel-*", "Node3D", true, false):
 		wheels.append(wheel)
 	add_child(camera)
@@ -316,6 +318,7 @@ func _physics_process(dt: float) -> void:
 	var steer := Input.get_axis("ui_left", "ui_right") + float(fingers.values().has("Right")) - float(fingers.values().has("Left"))
 	if finished and Input.is_action_just_pressed("ui_up"):
 		reset_drive()
+	rear_detail.set_braking(brake)
 	advance(dt, gas, brake, clampf(steer, -1, 1))
 	if gas and distance_m > 1.0 and not verified_motion:
 		verified_motion = true
