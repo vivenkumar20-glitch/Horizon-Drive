@@ -308,5 +308,27 @@
         "sha256": "9d525087ff2ddc2a52033883c556992acdaee1edc43ccec800402b9281e67b97"
       }
     ]
+  },
+  {
+    "id": "greenvale-worn-asphalt",
+    "author": "Rob Tuytel / Poly Haven",
+    "source": "https://polyhaven.com/a/asphalt_02",
+    "license": "CC0-1.0",
+    "conversion": "1024px diffuse re-encoded to optimized quality-83 JPEG; no dimension changes. Used on the road only.",
+    "upstream": [
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_02/asphalt_02_diff_1k.jpg",
+        "sha256": "1aa5ce99f58a625c71d48cfc3e68b65ca85ccb00f39e045c0a928608a0ea25ed",
+        "bytes": 731707
+      }
+    ],
+    "files": [
+      {
+        "path": "game/assets/textures/road-asphalt-02.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_02/asphalt_02_diff_1k.jpg",
+        "sha256": "de14524caeb955290460a17b29aa59fd7c54695635bc0eb8a5badc139ea6ca6d",
+        "bytes": 421259
+      }
+    ]
   }
 ]

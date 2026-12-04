@@ -43,6 +43,7 @@ var prior_tree_layout_test := false
 var prior_field_detail_test := false
 var prior_horizon_test := false
 var prior_draw_distance_test := false
+var prior_asphalt_test := false
 var smooth_graphics := false
 var graphics_button: Button
 var pause_layer: Control
@@ -55,6 +56,7 @@ func _ready() -> void:
 	prior_field_detail_test = "--field-detail-baseline" in OS.get_cmdline_user_args()
 	prior_horizon_test = "--horizon-baseline" in OS.get_cmdline_user_args()
 	prior_draw_distance_test = "--draw-distance-baseline" in OS.get_cmdline_user_args()
+	prior_asphalt_test = "--asphalt-baseline" in OS.get_cmdline_user_args()
 	if OS.has_feature("web"):
 		var preferences := ConfigFile.new()
 		if preferences.load("user://graphics.cfg") == OK:
@@ -77,7 +79,7 @@ func _ready() -> void:
 		distance_m = 62.0
 	elif "--horizon-perf" in OS.get_cmdline_user_args():
 		distance_m = 465.0
-	elif "--draw-distance-perf" in OS.get_cmdline_user_args():
+	elif "--draw-distance-perf" in OS.get_cmdline_user_args() or "--asphalt-perf" in OS.get_cmdline_user_args():
 		distance_m = 62.0
 	update_rail_shadow_budget()
 	update_pose(1.0)
@@ -91,6 +93,8 @@ func _ready() -> void:
 		print("HD_HORIZON_PERF %.2f" % get_viewport().scaling_3d_scale)
 	elif "--draw-distance-perf" in OS.get_cmdline_user_args():
 		print("HD_DRAW_PERF %.2f" % get_viewport().scaling_3d_scale)
+	elif "--asphalt-perf" in OS.get_cmdline_user_args():
+		print("HD_ASPHALT_PERF %.2f" % get_viewport().scaling_3d_scale)
 	if "--verify" in OS.get_cmdline_user_args():
 		verify_drive()
 
@@ -136,12 +140,18 @@ func build_route() -> void:
 	for i in range(59):
 		var z := float(i) * 10.0
 		road.add_point(Vector3(8.0 * sin(z / 68.0), 1.8 * sin(z / 55.0), -z))
-	var asphalt := StandardMaterial3D.new()
-	asphalt.albedo_texture = ASPHALT
-	asphalt.roughness = 1.0
-	asphalt.albedo_color = Color("#9c9c99")
-	asphalt.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	draw_strip(-3.6, 3.6, 0.0, asphalt, 4.0)
+	if prior_asphalt_test:
+		var asphalt := StandardMaterial3D.new()
+		asphalt.albedo_texture = ASPHALT
+		asphalt.roughness = 1.0
+		asphalt.albedo_color = Color("#9c9c99")
+		asphalt.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		draw_strip(-3.6, 3.6, 0.0, asphalt, 4.0)
+	else:
+		var worn := ShaderMaterial.new()
+		worn.shader = preload("res://scenes/driving/worn_asphalt.gdshader")
+		worn.set_shader_parameter("road_albedo", preload("res://assets/textures/road-asphalt-02.jpg"))
+		draw_strip(-3.6, 3.6, 0.0, worn, 4.0)
 	var paint := StandardMaterial3D.new()
 	paint.albedo_color = Color("#e9e6d4")
 	for side in [-1.0, 1.0]:
