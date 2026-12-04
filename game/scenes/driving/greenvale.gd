@@ -79,18 +79,17 @@ func apply_web_render_scale() -> void:
 	# Scale only the 3D render buffer, not the HUD or touch targets.
 	if full_quality_test:
 		return
-	var target := Vector2(960.0, 540.0) if smooth_graphics else Vector2(1200.0, 675.0)
-	var floor_scale := 0.72 if smooth_graphics else 0.86
-	get_viewport().scaling_3d_scale = clampf(minf(target.x / pixels.x, target.y / pixels.y), floor_scale, 1.0)
+	# Full resolution is the default. Undersampling is strictly opt-in.
+	get_viewport().scaling_3d_scale = clampf(minf(960.0 / pixels.x, 540.0 / pixels.y), 0.72, 1.0) if smooth_graphics else 1.0
 
 func switch_graphics_preset() -> void:
 	smooth_graphics = not smooth_graphics
-	graphics_button.text = "Graphics: Smooth" if smooth_graphics else "Graphics: Sharper"
+	graphics_button.text = "Graphics: Smooth" if smooth_graphics else "Graphics: Full resolution"
 	apply_web_render_scale()
 	var config := ConfigFile.new()
 	config.set_value("graphics", "smooth", smooth_graphics)
 	config.save("user://graphics.cfg")
-	print("HD_GRAPHICS_SMOOTH" if smooth_graphics else "HD_GRAPHICS_SHARPER")
+	print("HD_GRAPHICS_SMOOTH" if smooth_graphics else "HD_GRAPHICS_FULL")
 
 func update_rail_shadow_budget() -> void:
 	if full_quality_test or absf(distance_m - last_shadow_station) < 5.0:
@@ -223,7 +222,11 @@ func build_world() -> void:
 	sun.light_energy = 1.02
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 45
+	if not full_quality_test:
+		# The single sun covers only a short corridor. Two cascades reduce repeated draws.
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	add_child(sun)
+	var tree_chunks: Dictionary = {}
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2042
 	for i in range(72):
@@ -239,18 +242,51 @@ func build_world() -> void:
 			else:
 				d = (144.0 if d < 170.0 else 211.0) + along_group
 				offset = 16.0 + depth
-		var tree := Node3D.new()
-		add_child(tree)
-		tree.position = position_on_route(d, offset)
-		tree.rotation.y = rng.randf_range(-PI, PI)
+		var foot := position_on_route(d, offset)
+		var angle := rng.randf_range(-PI, PI)
 		var height := rng.randf_range(5, 10)
-		if i in BROADLEAF_PLACEMENTS:
-			fit_model(BROADLEAF, tree, height, true)
+		if full_quality_test or i in BROADLEAF_PLACEMENTS:
+			var tree := Node3D.new()
+			add_child(tree)
+			tree.position = foot
+			tree.rotation.y = angle
+			if i in BROADLEAF_PLACEMENTS:
+				fit_model(BROADLEAF, tree, height, true)
+			else:
+				fit_model(TREE, tree, height)
 		else:
-			fit_model(TREE, tree, height)
+			# Same meshes, dimensions, positions and orientations, combined in local batches.
+			var key := floori(d / 44.0) * 2 + int(offset > 0.0)
+			if not tree_chunks.has(key):
+				tree_chunks[key] = []
+			tree_chunks[key].append(Transform3D(Basis(Vector3.UP, angle).scaled(Vector3.ONE * height), foot))
+	if not full_quality_test:
+		batch_roadside_trees(tree_chunks)
 	build_field_entrance()
 	build_roadside_grass()
 	build_guardrails()
+
+func batch_roadside_trees(chunks: Dictionary) -> void:
+	var sample := Node3D.new()
+	add_child(sample)
+	fit_model(TREE, sample, 1.0)
+	var parts := sample.find_children("*", "MeshInstance3D", true, false)
+	for key in chunks:
+		var placements: Array = chunks[key]
+		for node in parts:
+			var part := node as MeshInstance3D
+			var mesh_basis := sample.global_transform.affine_inverse() * part.global_transform
+			var batch := MultiMesh.new()
+			batch.transform_format = MultiMesh.TRANSFORM_3D
+			batch.mesh = part.mesh
+			batch.instance_count = placements.size()
+			for i in range(placements.size()):
+				var pose: Transform3D = placements[i]
+				batch.set_instance_transform(i, pose * mesh_basis)
+			var instance := MultiMeshInstance3D.new()
+			instance.multimesh = batch
+			add_child(instance)
+	sample.free()
 
 func add_field_batch(scene: PackedScene, placements: Array[Transform3D], cutoff: float, mesh_name: String, shadows := true, override_material: Material = null) -> void:
 	var source := scene.instantiate()
@@ -506,7 +542,7 @@ func build_pause(root: Control) -> void:
 	var restart := menu_button(pause_panel, "Restart drive", 112)
 	var info := menu_button(pause_panel, "Credits", 158)
 	if OS.has_feature("web"):
-		graphics_button = menu_button(pause_panel, "Graphics: Smooth" if smooth_graphics else "Graphics: Sharper", 202)
+		graphics_button = menu_button(pause_panel, "Graphics: Smooth" if smooth_graphics else "Graphics: Full resolution", 202)
 		graphics_button.pressed.connect(switch_graphics_preset)
 	resume.pressed.connect(func(): set_drive_paused(false))
 	restart.pressed.connect(func():
