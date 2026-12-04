@@ -1,6 +1,12 @@
 extends Node3D
 
 const LENGTH := 500.0
+const RAIL_START := 228.0
+const RAIL_END := 276.0
+const RAIL_OFFSET := 4.65
+const RAIL_CENTER_LIMIT := 3.60
+const RAIL_SECTION := preload("res://assets/landmarks/guardrail-section.glb")
+const RAIL_TERMINAL := preload("res://assets/landmarks/guardrail-end.glb")
 const SEDAN := preload("res://assets/vehicles/sedan.glb")
 const TREE := preload("res://assets/vegetation/tree/scene.gltf")
 const BROADLEAF := preload("res://assets/vegetation/broadleaf.glb")
@@ -195,6 +201,7 @@ func build_world() -> void:
 			fit_model(TREE, tree, height)
 	build_field_entrance()
 	build_roadside_grass()
+	build_guardrails()
 
 func add_field_batch(scene: PackedScene, placements: Array[Transform3D], cutoff: float, mesh_name: String, shadows := true, override_material: Material = null) -> void:
 	var source := scene.instantiate()
@@ -213,6 +220,55 @@ func add_field_batch(scene: PackedScene, placements: Array[Transform3D], cutoff:
 	instances.visibility_range_end = cutoff
 	add_child(instances)
 	source.free()
+
+func build_guardrails() -> void:
+	# The authored beam repeats every four metres along its local X.
+	for side: float in [-1.0, 1.0]:
+		var sections: Array[Transform3D] = []
+		var terminals: Array[Transform3D] = []
+		var direction := -side
+		for start in range(int(RAIL_START), int(RAIL_END), 4):
+			var back := float(start)
+			var front := back + 4.0
+			var a := position_on_route(back if direction > 0.0 else front, side * RAIL_OFFSET)
+			var b := position_on_route(front if direction > 0.0 else back, side * RAIL_OFFSET)
+			var x := (b - a).normalized()
+			var z := x.cross(Vector3.UP).normalized()
+			var y := z.cross(x)
+			var basis := Basis(x * (a.distance_to(b) / 4.0), y, z)
+			sections.append(Transform3D(basis, a))
+		add_rail_batch(RAIL_SECTION, sections)
+		for end_station in [RAIL_START, RAIL_END]:
+			var x := tangent(end_station) * direction
+			var z := x.cross(Vector3.UP).normalized()
+			var y := z.cross(x)
+			# The terminal extends in negative local X; mirror the far end.
+			var outward := -1.0 if (end_station == RAIL_END) == (direction > 0.0) else 1.0
+			terminals.append(Transform3D(Basis(x * outward, y, z),
+				position_on_route(end_station, side * RAIL_OFFSET)))
+		add_rail_batch(RAIL_TERMINAL, terminals)
+
+func add_rail_batch(scene: PackedScene, placements: Array[Transform3D]) -> void:
+	# Preserve the authored child transform (the source model is quantized).
+	var source := scene.instantiate() as Node3D
+	var imported := source.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.mesh = imported.mesh
+	batch.instance_count = placements.size()
+	for index in range(placements.size()):
+		batch.set_instance_transform(index, placements[index] * imported.transform)
+	var instance := MultiMeshInstance3D.new()
+	instance.multimesh = batch
+	instance.visibility_range_end = 95.0
+	add_child(instance)
+	source.free()
+
+func constrain_rail_contact(previous_station: float, next_station: float, planned: float) -> float:
+	# Sweep the longitudinal step, so fast steering cannot cross the beam in one tick.
+	if next_station < RAIL_START or previous_station > RAIL_END:
+		return planned
+	return clampf(planned, -RAIL_CENTER_LIMIT, RAIL_CENTER_LIMIT)
 
 func build_roadside_grass() -> void:
 	var rng := RandomNumberGenerator.new()
@@ -500,11 +556,19 @@ func advance(dt: float, gas: bool, brake: bool, steer: float) -> void:
 	var acceleration := -11.0 if brake else (4.8 if gas else -1.8)
 	speed = clampf(speed + acceleration * dt, 0, maxf(limit, speed - dt * 4))
 	steering = move_toward(steering, steer * 0.45, 1.4 * dt)
-	lateral = clampf(lateral + sin(steering) * speed * dt, -5.5, 5.5)
+	var aimed := clampf(lateral + sin(steering) * speed * dt, -5.5, 5.5)
 	var previous_station := distance_m
-	distance_m = minf(LENGTH, distance_m + cos(steering) * speed * dt)
+	var next_station := minf(LENGTH, distance_m + cos(steering) * speed * dt)
+	var limited := constrain_rail_contact(previous_station, next_station, aimed)
+	if not is_equal_approx(aimed, limited):
+		# Block crossing, lose speed, and leave room to steer back toward the lane.
+		speed = maxf(0.0, speed - 12.0 * dt)
+	lateral = limited
+	distance_m = next_station
 	if previous_station < 150.0 and distance_m >= 150.0:
 		print("HD_BEND_150M")
+	if previous_station < 248.0 and distance_m >= 248.0:
+		print("HD_RAILS_248M")
 	if distance_m >= LENGTH:
 		finished = true
 		print("HD_ARRIVED_500M")
@@ -534,7 +598,34 @@ func reset_drive() -> void:
 	update_pose(1.0)  # Reset the existing chase camera along with the car.
 	print("HD_RESTARTED")
 
+func verify_rail_contact() -> bool:
+	for side: float in [-1.0, 1.0]:
+		reset_drive()
+		distance_m = RAIL_START - 0.1
+		lateral = side * (RAIL_CENTER_LIMIT - 0.05)
+		steering = side * 0.45
+		speed = 8.0
+		advance(1.0/30.0, true, false, side)
+		if not is_equal_approx(lateral, side * RAIL_CENTER_LIMIT) or speed >= 8.0:
+			return false
+		steering = -side * 0.45
+		advance(1.0/30.0, false, false, -side)
+		if absf(lateral) >= RAIL_CENTER_LIMIT:
+			return false
+		# Check that the field access and beyond the exposed stretch remain open.
+		if not is_equal_approx(constrain_rail_contact(145.0, 153.0, side * 5.0), side * 5.0):
+			return false
+		if not is_equal_approx(constrain_rail_contact(277.0, 278.0, side * 5.0), side * 5.0):
+			return false
+	reset_drive()
+	print("HD_RAILS_OK")
+	return true
+
 func verify_drive() -> void:
+	if not verify_rail_contact():
+		push_error("Greenvale guardrail collision verification failed")
+		get_tree().quit(1)
+		return
 	for i in range(120):
 		advance(1.0/60, true, false, 0.4)
 	var accelerated := speed > 7.0 and lateral > 2.0
