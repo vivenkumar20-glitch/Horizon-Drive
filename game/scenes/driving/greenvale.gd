@@ -3,6 +3,7 @@ extends Node3D
 const LENGTH := 500.0
 const SEDAN := preload("res://assets/vehicles/sedan.glb")
 const TREE := preload("res://assets/vegetation/tree/scene.gltf")
+const BROADLEAF := preload("res://assets/vegetation/broadleaf.glb")
 const ASPHALT := preload("res://assets/textures/asphalt.jpg")
 const GRASS := preload("res://assets/textures/grass.jpg")
 
@@ -119,6 +120,9 @@ func fit_model(scene: PackedScene, parent: Node3D, height: float) -> void:
 	var anchor := Vector3(bounds.get_center().x, bounds.position.y, bounds.get_center().z)
 	model.position -= anchor * scale_factor
 
+# Change two established placements, not the overall density or seeded layout.
+const BROADLEAF_PLACEMENTS := [6, 13]
+
 func build_world() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
@@ -163,7 +167,11 @@ func build_world() -> void:
 		add_child(tree)
 		tree.position = position_on_route(d, offset)
 		tree.rotation.y = rng.randf_range(-PI, PI)
-		fit_model(TREE, tree, rng.randf_range(5, 10))
+		var height := rng.randf_range(5, 10)
+		if i in BROADLEAF_PLACEMENTS:
+			fit_model(BROADLEAF, tree, height)
+		else:
+			fit_model(TREE, tree, height)
 	build_field_entrance()
 
 func add_field_batch(scene: PackedScene, placements: Array[Transform3D], cutoff: float, mesh_name: String, shadows := true) -> void:
@@ -257,7 +265,7 @@ func build_controls() -> void:
 	var dialog := AcceptDialog.new()
 	root.add_child(dialog)
 	dialog.title = "Greenvale credits"
-	dialog.dialog_text = "Electric sedan — Innerscene (CC0)\nFarm fence — Quaternius (CC0)\nRoad, ground, timber and field grass — Poly Haven (CC0)\nTree low-poly — Ricardo Sanchez (CC BY 4.0)\nsketchfab.com/380660711785\ncreativecommons.org/licenses/by/4.0/"
+	dialog.dialog_text = "Electric sedan — Innerscene (CC0)\nFarm fence and broadleaf — Quaternius (CC0)\nRoad, ground, timber and field grass — Poly Haven (CC0)\nTree low-poly — Ricardo Sanchez (CC BY 4.0)\nsketchfab.com/380660711785\ncreativecommons.org/licenses/by/4.0/"
 	info.pressed.connect(func(): fingers.clear(); dialog.popup_centered())
 
 func _input(event: InputEvent) -> void:
@@ -313,7 +321,10 @@ func advance(dt: float, gas: bool, brake: bool, steer: float) -> void:
 	speed = clampf(speed + acceleration * dt, 0, maxf(limit, speed - dt * 4))
 	steering = move_toward(steering, steer * 0.45, 1.4 * dt)
 	lateral = clampf(lateral + sin(steering) * speed * dt, -5.5, 5.5)
+	var previous_station := distance_m
 	distance_m = minf(LENGTH, distance_m + cos(steering) * speed * dt)
+	if previous_station < 150.0 and distance_m >= 150.0:
+		print("HD_BEND_150M")
 	if distance_m >= LENGTH:
 		finished = true
 		print("HD_ARRIVED_500M")
