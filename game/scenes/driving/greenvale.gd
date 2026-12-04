@@ -319,7 +319,7 @@ func build_distant_landscape() -> void:
 	for layer in range(2):
 		for i in range(88):
 			var x := -1100.0 + float(i) * 25.0
-			for band in range(2):
+			for band in range(1):
 				for p: Vector2 in [Vector2(x, band), Vector2(x + 25.0, band),
 						Vector2(x, band + 1), Vector2(x, band + 1),
 						Vector2(x + 25.0, band), Vector2(x + 25.0, band + 1)]:
@@ -327,14 +327,14 @@ func build_distant_landscape() -> void:
 					var a := p.x
 					var near := layer == 0
 					var front := (-543.0 if near else -905.0) + minf(absf(a) * 0.32, 240.0)
-					var height := 37.0 + 13.0 * sin(a * 0.010 + 0.6) + 12.0 * cos(a * 0.0043 - 0.8)
+					var height := 19.0 + 7.0 * sin(a * 0.010 + 0.6) + 6.5 * cos(a * 0.0043 - 0.8) + 2.6 * cos(a * 0.035)
 					if not near:
-						height = 108.0 + 22.0 * sin(a * 0.0071 - 1.4) + 17.0 * cos(a * 0.013 + 0.9)
+						height = 64.0 + 17.0 * sin(a * 0.0071 - 1.4) + 9.0 * cos(a * 0.013 + 0.9) + 3.8 * sin(a * 0.028)
 					var curve := 12.0 * sin(a * 0.0051 + float(layer))
-					var depth := (195.0 if near else 290.0) + curve
+					var depth := (226.0 if near else 328.0) + curve
 					var y := height if row == 1 else -8.0
-					var bottom := Color("#748a7c") if near else Color("#93a6af")
-					var top := Color("#859883") if near else Color("#a4b6c0")
+					var bottom := Color("#829490") if near else Color("#9baeb8")
+					var top := Color("#8c9e9f") if near else Color("#a9bbc4")
 					surface.set_color(top if row == 1 else bottom)
 					surface.add_vertex(Vector3(a, y, front - float(row) * depth))
 	var hills := MeshInstance3D.new()
