@@ -110,10 +110,13 @@ try:
                                               timeout=40000) as signal:
                 session.send("Input.dispatchTouchEvent", start)
             scale = float(signal.value.text.rsplit(" ", 1)[1])
-            probe.wait_for_timeout(1700)
+            # Slow software rendering can take several hundred ms per frame.
+            # Wait for a matched number of steady samples, not a 4-second wall clock.
+            probe.wait_for_timeout(2400)
             probe.evaluate("window.hdCollect = true")
-            probe.wait_for_timeout(4000)
-            samples = sorted(probe.evaluate("window.hdCollect = false; window.hdSamples"))
+            probe.wait_for_function("window.hdSamples.length >= 24", timeout=75000)
+            samples = sorted(probe.evaluate("window.hdCollect = false; window.hdSamples.slice(0, 24)"))
+            probe.screenshot(path=root / f"build/greenvale-high-dpi-{profile}.png")
             session.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
             probe.close()
             assert len(samples) >= 8, (profile, len(samples))
