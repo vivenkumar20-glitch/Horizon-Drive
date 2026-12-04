@@ -194,8 +194,9 @@ func build_world() -> void:
 		else:
 			fit_model(TREE, tree, height)
 	build_field_entrance()
+	build_roadside_grass()
 
-func add_field_batch(scene: PackedScene, placements: Array[Transform3D], cutoff: float, mesh_name: String, shadows := true) -> void:
+func add_field_batch(scene: PackedScene, placements: Array[Transform3D], cutoff: float, mesh_name: String, shadows := true, override_material: Material = null) -> void:
 	var source := scene.instantiate()
 	var model := source.find_children(mesh_name, "MeshInstance3D", true, false)[0] as MeshInstance3D
 	var batch := MultiMesh.new()
@@ -206,11 +207,37 @@ func add_field_batch(scene: PackedScene, placements: Array[Transform3D], cutoff:
 		batch.set_instance_transform(i, placements[i])
 	var instances := MultiMeshInstance3D.new()
 	instances.multimesh = batch
+	instances.material_override = override_material
 	if not shadows:
 		instances.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	instances.visibility_range_end = cutoff
 	add_child(instances)
 	source.free()
+
+func build_roadside_grass() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 8021
+	var blades := ShaderMaterial.new()
+	blades.shader = preload("res://scenes/driving/verge_grass.gdshader")
+	blades.set_shader_parameter("blades", preload("res://assets/landmarks/field-grass_0.png"))
+	# Each short batch has its own bounds. Longer gaps separate patches past the bend.
+	for start: float in [1, 19, 46, 78, 104, 129, 156, 178, 221, 264, 307, 355, 402, 453, 483]:
+		var tufts: Array[Transform3D] = []
+		for patch in range(5):
+			var side := 1.0 if patch % 2 == 0 else -1.0
+			var center := start + patch * 3.7 + rng.randf_range(-1.2, 1.2)
+			var verge := rng.randf_range(5.18, 5.95)
+			for i in rng.randi_range(5, 7):
+				var station := center + rng.randf_range(-1.35, 1.35)
+				if side > 0.0 and station >= 145.0 and station <= 153.0:
+					continue
+				var offset := side * (verge + rng.randf_range(-0.20, 0.38))
+				var size := rng.randf_range(0.78, 1.18)
+				var spread := Vector3(5.2, 2.25, 5.2) * size
+				var basis := Basis(Vector3.UP, rng.randf_range(-PI, PI)).scaled(spread)
+				var foot := position_on_route(station, offset)
+				tufts.append(Transform3D(basis, foot))
+		add_field_batch(preload("res://assets/landmarks/field-grass.glb"), tufts, 36.0, "*", false, blades)
 
 func build_field_entrance() -> void:
 	var panels: Array[Transform3D] = []
