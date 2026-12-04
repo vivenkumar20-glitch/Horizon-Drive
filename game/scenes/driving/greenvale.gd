@@ -108,7 +108,12 @@ func update_rail_shadow_budget() -> void:
 		var span := rail_shadow_spans[i]
 		var gap := maxf(span.x - distance_m, distance_m - span.y)
 		var batch := rail_shadow_batches[i]
-		var limit := 30.0 if batch.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF else 38.0
+		var warming := batch.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var limit := 30.0 if warming else 38.0
+		if not prior_field_detail_test:
+			# The close chase camera needs contact shadows; distant guardrail
+			# shadows are subpixel and do not merit another shadow submission.
+			limit = 22.0 if warming else 30.0
 		var mode := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if gap <= limit else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if batch.cast_shadow != mode:
 			batch.cast_shadow = mode
@@ -133,7 +138,9 @@ func build_route() -> void:
 	meadow.shader = preload("res://scenes/driving/meadow.gdshader")
 	meadow.set_shader_parameter("turf", GRASS)
 	meadow.set_shader_parameter("aggregate", ASPHALT)
-	meadow.set_shader_parameter("field_contrast", 0.0 if prior_field_detail_test else 1.0)
+	if not prior_field_detail_test:
+		meadow.set_shader_parameter("dry_field", Vector3(1.22, 1.04, 0.71))
+		meadow.set_shader_parameter("green_field", Vector3(0.78, 1.10, 0.85))
 	var edges := PackedFloat32Array([-110, -55, -30, -15, -3.6, 3.6, 15, 30, 55, 110])
 	for i in range(edges.size() - 1):
 		if edges[i] * edges[i + 1] > 0:
@@ -515,7 +522,7 @@ func build_slope_vegetation() -> void:
 				var size := rng.randf_range(0.34, 0.59)
 				var basis := Basis(Vector3.UP, rng.randf_range(-PI, PI)).scaled(Vector3(size, size * 0.90, size))
 				scrub_poses.append(Transform3D(basis, position_on_route(d, side * off) - Vector3.UP * 0.14))
-		add_ground_cover_batch(grass, grass_poses, 56.0, false)
+		add_ground_cover_batch(grass, grass_poses, 45.0, false)
 		for part in hazel_parts:
 			var crown := String(part.name).begins_with("leaves")
 			add_ground_cover_batch(part as MeshInstance3D, scrub_poses, 85.0 if crown else 35.0, false)
