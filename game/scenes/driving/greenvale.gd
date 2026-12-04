@@ -41,6 +41,8 @@ var full_quality_test := false
 var prior_tree_layout_test := false
 var prior_field_detail_test := false
 var prior_horizon_test := false
+var prior_draw_distance_test := false
+var distance_fade_materials: Dictionary = {}
 var smooth_graphics := false
 var graphics_button: Button
 var pause_layer: Control
@@ -52,6 +54,7 @@ func _ready() -> void:
 	prior_tree_layout_test = "--tree-layout-baseline" in OS.get_cmdline_user_args()
 	prior_field_detail_test = "--field-detail-baseline" in OS.get_cmdline_user_args()
 	prior_horizon_test = "--horizon-baseline" in OS.get_cmdline_user_args()
+	prior_draw_distance_test = "--draw-distance-baseline" in OS.get_cmdline_user_args()
 	if OS.has_feature("web"):
 		var preferences := ConfigFile.new()
 		if preferences.load("user://graphics.cfg") == OK:
@@ -74,6 +77,8 @@ func _ready() -> void:
 		distance_m = 62.0
 	elif "--horizon-perf" in OS.get_cmdline_user_args():
 		distance_m = 465.0
+	elif "--draw-distance-perf" in OS.get_cmdline_user_args():
+		distance_m = 146.0
 	update_rail_shadow_budget()
 	update_pose(1.0)
 	if OS.has_feature("web") and not full_quality_test:
@@ -84,6 +89,8 @@ func _ready() -> void:
 		print("HD_FIELD_PERF %.2f" % get_viewport().scaling_3d_scale)
 	elif "--horizon-perf" in OS.get_cmdline_user_args():
 		print("HD_HORIZON_PERF %.2f" % get_viewport().scaling_3d_scale)
+	elif "--draw-distance-perf" in OS.get_cmdline_user_args():
+		print("HD_DRAW_PERF %.2f" % get_viewport().scaling_3d_scale)
 	if "--verify" in OS.get_cmdline_user_args():
 		verify_drive()
 
@@ -389,9 +396,41 @@ func add_field_batch(scene: PackedScene, placements: Array[Transform3D], cutoff:
 	instances.material_override = override_material
 	if not shadows:
 		instances.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	instances.visibility_range_end = cutoff
+	apply_distance_fade(instances, cutoff, model.get_active_material(0))
 	add_child(instances)
 	source.free()
+
+func apply_distance_fade(instance: MultiMeshInstance3D, old_limit: float, fallback: Material) -> void:
+	instance.visibility_range_end = old_limit
+	if prior_draw_distance_test or instance.multimesh.mesh.get_surface_count() != 1:
+		return
+	var source := (instance.material_override if instance.material_override != null else fallback) as BaseMaterial3D
+	if source == null:
+		return
+	# Transitions are by pixel, not by chunk: the front end of a strip cannot
+	# disappear just because its MultiMesh center crossed a threshold.
+	var fade := Vector2(old_limit, old_limit + 14.0)
+	match int(old_limit):
+		132: fade = Vector2(161.0, 220.0) # Rail silhouette along the road.
+		145: fade = Vector2(148.0, 188.0) # Farm fence; retain the existing opening.
+		108: fade = Vector2(100.0, 149.0) # Distant leafy hedge silhouettes.
+		85: fade = Vector2(80.0, 119.0) # Hazel crowns.
+		48: fade = Vector2(42.0, 68.0) # Tall roadside weeds.
+		45: fade = Vector2(40.0, 61.0) # Smaller slope cover.
+		35: fade = Vector2(27.0, 39.0) # Keep woody details cheap.
+	var variants: Dictionary = distance_fade_materials.get(source, {})
+	if not variants.has(fade):
+		var faded := source.duplicate() as BaseMaterial3D
+		faded.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+		# Reversed limits fade OUT with distance. Keep the original texture and lighting.
+		faded.distance_fade_max_distance = fade.x
+		faded.distance_fade_min_distance = fade.y
+		variants[fade] = faded
+		distance_fade_materials[source] = variants
+	instance.material_override = variants[fade] as Material
+	# Godot culls a whole batch by its AABB center. Allow the half-diagonal so
+	# the nearest pixel finishes fading before that all-or-nothing cull.
+	instance.visibility_range_end = fade.y + instance.multimesh.get_aabb().size.length() * 0.5
 
 func guardrail_spans(side: float) -> Array[Vector2]:
 	if side < 0.0:
@@ -456,7 +495,7 @@ func add_rail_batch(scene: PackedScene, placements: Array[Transform3D], stations
 				finish.metallic_specular = 0.30 if prior_field_detail_test else 0.17
 				rail_finishes[source_material] = finish
 			instance.material_override = rail_finishes[source_material] as Material
-	instance.visibility_range_end = 132.0
+	apply_distance_fade(instance, 132.0, imported.get_active_material(0))
 	add_child(instance)
 	rail_shadow_batches.append(instance)
 	rail_shadow_spans.append(stations)
@@ -528,7 +567,7 @@ func add_ground_cover_batch(model: MeshInstance3D, poses: Array[Transform3D], cu
 		batch.set_instance_transform(i, poses[i] * model.transform)
 	var group := MultiMeshInstance3D.new()
 	group.multimesh = batch
-	group.visibility_range_end = cutoff
+	apply_distance_fade(group, cutoff, model.get_active_material(0))
 	if not shadows:
 		group.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(group)
