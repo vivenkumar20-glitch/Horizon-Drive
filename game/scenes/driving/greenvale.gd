@@ -37,6 +37,7 @@ var rail_shadow_batches: Array[MultiMeshInstance3D] = []
 var rail_shadow_spans: Array[Vector2] = []
 var last_shadow_station := -1000.0
 var full_quality_test := false
+var clear_sky_only_test := false
 var smooth_graphics := false
 var graphics_button: Button
 var pause_layer: Control
@@ -45,6 +46,7 @@ var credit_panel: Panel
 
 func _ready() -> void:
 	full_quality_test = "--rail-perf-baseline" in OS.get_cmdline_user_args()
+	clear_sky_only_test = "--sky-clear-baseline" in OS.get_cmdline_user_args()
 	if OS.has_feature("web"):
 		var preferences := ConfigFile.new()
 		if preferences.load("user://graphics.cfg") == OK:
@@ -203,6 +205,10 @@ func build_world() -> void:
 	sky_material.ground_horizon_color = sky_material.sky_horizon_color
 	sky_material.ground_bottom_color = Color("#b7c8cc")
 	sky_material.ground_curve = 0.30
+	# A static premade cloud layer uses the existing sky material, fog, and sun.
+	if not clear_sky_only_test:
+		sky_material.sky_cover = preload("res://assets/landmarks/greenvale-clouds.webp")
+		sky_material.sky_cover_modulate = Color(1.0, 1.0, 1.0, 0.68)
 	sky.sky_material = sky_material
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -556,7 +562,7 @@ func build_pause(root: Control) -> void:
 	)
 	var labels := Label.new()
 	credit_panel.add_child(labels)
-	labels.text = "Greenvale credits\n\nSedan: Innerscene (CC0)\nFence and broadleaf: Quaternius (CC0)\nRoad, ground, timber, grass: Poly Haven (CC0)\nRoadside tree: Ricardo Sanchez (CC BY 4.0)\nsketchfab.com/380660711785"
+	labels.text = "Greenvale credits\n\nSedan: Innerscene (CC0)\nFence and broadleaf: Quaternius (CC0)\nRoad, ground, timber, grass: Poly Haven (CC0)\nRoadside tree: Ricardo Sanchez (CC BY 4.0)\nsketchfab.com/380660711785\nSteel rails, meadow models and sky: tevy (CC0)"
 	labels.position = Vector2(15, 16)
 	labels.add_theme_font_size_override("font_size", 14)
 	var back := menu_button(credit_panel, "Back", 194)
@@ -685,7 +691,7 @@ func _physics_process(dt: float) -> void:
 	if gas and distance_m > 1.0 and not verified_motion:
 		verified_motion = true
 		print("HD_MOVING")
-		print("HD_RENDER_PROFILE %s %.2f" % ["baseline" if full_quality_test else "optimized", get_viewport().scaling_3d_scale])
+		print("HD_RENDER_PROFILE %s %.2f" % ["baseline" if full_quality_test or clear_sky_only_test else "optimized", get_viewport().scaling_3d_scale])
 	if absf(steering) > 0.1 and speed > 1.0 and not verified_steering:
 		verified_steering = true
 		print("HD_STEERING")
