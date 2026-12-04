@@ -1,6 +1,7 @@
 extends Node3D
 
 const LENGTH := 500.0
+const MinimapHud = preload("res://scenes/driving/greenvale_minimap.gd")
 const RIGHT_GATE_START := 140.0
 const RIGHT_GATE_END := 158.0
 const RAIL_SECTIONS_PER_BATCH := 8
@@ -35,6 +36,9 @@ var verified_motion := false
 var verified_steering := false
 var verified_braking := false
 var route_progress := ProgressBar.new()
+var minimap: MinimapHud
+var minimap_baseline := false
+var minimap_perf := false
 var drive_paused := false
 var rail_finishes: Dictionary = {}
 var scenery_distance := preload("res://scenes/driving/scenery_distance.gd").new()
@@ -61,6 +65,8 @@ func _ready() -> void:
 	prior_draw_distance_test = "--draw-distance-baseline" in OS.get_cmdline_user_args()
 	prior_asphalt_test = "--asphalt-baseline" in OS.get_cmdline_user_args()
 	sedan_baseline = "--vehicle-baseline" in OS.get_cmdline_user_args()
+	minimap_baseline = "--minimap-baseline" in OS.get_cmdline_user_args()
+	minimap_perf = "--minimap-perf" in OS.get_cmdline_user_args()
 	if OS.has_feature("web"):
 		var preferences := ConfigFile.new()
 		if preferences.load("user://graphics.cfg") == OK:
@@ -84,7 +90,7 @@ func _ready() -> void:
 		distance_m = 62.0
 	elif "--horizon-perf" in OS.get_cmdline_user_args():
 		distance_m = 465.0
-	elif "--draw-distance-perf" in OS.get_cmdline_user_args() or "--asphalt-perf" in OS.get_cmdline_user_args() or "--vehicle-perf" in OS.get_cmdline_user_args():
+	elif "--draw-distance-perf" in OS.get_cmdline_user_args() or "--asphalt-perf" in OS.get_cmdline_user_args() or "--vehicle-perf" in OS.get_cmdline_user_args() or minimap_perf:
 		distance_m = 62.0
 	update_rail_shadow_budget()
 	update_pose(1.0)
@@ -102,6 +108,8 @@ func _ready() -> void:
 		print("HD_ASPHALT_PERF %.2f" % get_viewport().scaling_3d_scale)
 	elif "--vehicle-perf" in OS.get_cmdline_user_args():
 		print("HD_VEHICLE_PERF %.2f" % get_viewport().scaling_3d_scale)
+	elif minimap_perf:
+		print("HD_MINIMAP_PERF %.2f" % get_viewport().scaling_3d_scale)
 	if "--verify" in OS.get_cmdline_user_args():
 		verify_drive()
 
@@ -824,6 +832,15 @@ func build_controls() -> void:
 		b.offset_top = -78
 		b.offset_bottom = -16
 		touch_zones[key] = b
+	if not minimap_baseline:
+		minimap = MinimapHud.new()
+		root.add_child(minimap)
+		minimap.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+		minimap.offset_left = 16
+		minimap.offset_right = 190
+		minimap.offset_top = -193
+		minimap.offset_bottom = -87
+		minimap.initialize(road, LENGTH, position_on_route(149.0, 7.35))
 	root.add_child(route_progress)
 	route_progress.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	route_progress.offset_left = -72
@@ -961,6 +978,8 @@ func update_pose(dt: float) -> void:
 		scenery_distance.update(camera.position)
 	readout.text = "Arrived · Drive to restart" if finished else "%d km/h   ·   %d m" % [roundi(speed * 3.6), int(distance_m)]
 	route_progress.value = distance_m
+	if minimap != null:
+		minimap.set_pose(distance_m, lateral, steering, car.position, tangent(distance_m), minimap_perf)
 
 func reset_drive() -> void:
 	distance_m = 0
@@ -1019,6 +1038,14 @@ func verify_rail_contact() -> bool:
 	return true
 
 func verify_drive() -> void:
+	if minimap != null:
+		var map_rect := minimap.get_global_rect()
+		var left_rect := (touch_zones["Left"] as Button).get_global_rect()
+		if minimap.mouse_filter != Control.MOUSE_FILTER_IGNORE or map_rect.end.y >= left_rect.position.y or minimap.last_station != 0.0:
+			push_error("Minimap placement or input failed")
+			get_tree().quit(1)
+			return
+		print("HD_MINIMAP_LAYOUT_OK")
 	if not sedan_baseline and (wheels.size() != 4 or rear_detail.carrera_lens == null):
 		push_error("Carrera wheel or brake-lens mounting failed")
 		get_tree().quit(1)
