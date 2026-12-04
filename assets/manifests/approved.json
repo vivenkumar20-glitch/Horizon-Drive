@@ -208,5 +208,49 @@
         "bytes": 206248
       }
     ]
+  },
+  {
+    "id": "meadow-cover",
+    "author": "tevy / iruizsalinas",
+    "source": "https://tevy.dev/models/meadow-grass-patch",
+    "license": "CC0-1.0",
+    "conversion": "Expanded meshopt buffers and quantized attributes; transcoded embedded Basis textures to PNG for Godot. No remodeling.",
+    "upstream": [
+      {
+        "url": "https://tevy.dev/models/meadow-grass-patch/v1/lod2.glb",
+        "bytes": 86080,
+        "sha256": "d5788fadc048c9f7817f2b087e0ac0067373eef83c1bdad3fe0b7260020a9ae7"
+      }
+    ],
+    "files": [
+      {
+        "path": "game/assets/landmarks/meadow-cover.glb",
+        "url": "https://tevy.dev/models/meadow-grass-patch/v1/lod2.glb",
+        "bytes": 208204,
+        "sha256": "497d2e1c81f78beb5e513bdf9c653af782ba4f7571015490dd3faa6b9b31ca96"
+      }
+    ]
+  },
+  {
+    "id": "meadow-rock",
+    "author": "tevy / iruizsalinas",
+    "source": "https://tevy.dev/models/broken-granite-boulder",
+    "license": "CC0-1.0",
+    "conversion": "Expanded meshopt buffers and quantized attributes; transcoded embedded Basis textures to PNG for Godot. No remodeling.",
+    "upstream": [
+      {
+        "url": "https://tevy.dev/models/broken-granite-boulder/v1/lod1.glb",
+        "bytes": 82264,
+        "sha256": "8d6061b460b3ad9ad5688a377313fe1ff5f2a8ec22344b20e681d439360444eb"
+      }
+    ],
+    "files": [
+      {
+        "path": "game/assets/landmarks/meadow-rock.glb",
+        "url": "https://tevy.dev/models/broken-granite-boulder/v1/lod1.glb",
+        "bytes": 248796,
+        "sha256": "41147d9ae66a4d01e8a918a0d5361edd2f99f4c3750d9593ca08ab42fde4ebc0"
+      }
+    ]
   }
 ]

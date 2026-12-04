@@ -12,7 +12,12 @@ void fragment() {
 	// Broad, low-contrast patches break up the repeating turf without new texture reads.
 	float field_patch = 0.5 + 0.5 * sin(meters.x * 0.058 + sin(meters.y * 0.083) * 1.8) * sin(meters.y * 0.031 + meters.x * 0.023);
 	vec3 field_tint = mix(vec3(1.02, 0.96, 0.85), vec3(0.91, 1.07, 0.93), field_patch);
-	ALBEDO = grass * meadow_color.rgb * field_tint;
+	// Irregular shorter grass and dry ground transition into the taller model patches.
+	float bank = meters.x * 0.65;
+	float patch = 0.54 + 0.27 * sin(meters.y * 0.17 + sin(bank) * 1.25)
+		+ 0.19 * cos(bank * 0.89 - meters.y * 0.11);
+	vec3 bank_tint = mix(vec3(0.85, 0.92, 0.79), vec3(1.14, 1.04, 0.91), smoothstep(0.21, 0.84, patch));
+	ALBEDO = grass * meadow_color.rgb * field_tint * mix(bank_tint, vec3(1.0), smoothstep(14.0, 38.0, edge));
 	if (edge < 2.0) {
 		vec3 stone = texture(aggregate, meters * 1.24).rgb;
 		float grain = dot(stone, vec3(0.30, 0.59, 0.11));

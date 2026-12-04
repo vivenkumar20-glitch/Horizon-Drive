@@ -272,28 +272,66 @@ func constrain_rail_contact(previous_station: float, next_station: float, planne
 
 func build_roadside_grass() -> void:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 8021
-	var blades := ShaderMaterial.new()
-	blades.shader = preload("res://scenes/driving/verge_grass.gdshader")
-	blades.set_shader_parameter("blades", preload("res://assets/landmarks/field-grass_0.png"))
-	# Each short batch has its own bounds. Longer gaps separate patches past the bend.
-	for start: float in [1, 19, 46, 78, 104, 129, 156, 178, 221, 264, 307, 355, 402, 453, 483]:
-		var tufts: Array[Transform3D] = []
-		for patch in range(5):
-			var side := 1.0 if patch % 2 == 0 else -1.0
-			var center := start + patch * 3.7 + rng.randf_range(-1.2, 1.2)
-			var verge := rng.randf_range(5.18, 5.95)
-			for i in rng.randi_range(5, 7):
-				var station := center + rng.randf_range(-1.35, 1.35)
-				if side > 0.0 and station >= 145.0 and station <= 153.0:
-					continue
-				var offset := side * (verge + rng.randf_range(-0.20, 0.38))
-				var size := rng.randf_range(0.78, 1.18)
-				var spread := Vector3(5.2, 2.25, 5.2) * size
-				var basis := Basis(Vector3.UP, rng.randf_range(-PI, PI)).scaled(spread)
-				var foot := position_on_route(station, offset)
-				tufts.append(Transform3D(basis, foot))
-		add_field_batch(preload("res://assets/landmarks/field-grass.glb"), tufts, 36.0, "*", false, blades)
+	rng.seed = 3621
+	var meadow_model := preload("res://assets/landmarks/meadow-cover.glb").instantiate() as Node3D
+	var rock_model := preload("res://assets/landmarks/meadow-rock.glb").instantiate() as Node3D
+	var meadow := meadow_model.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	var rock := rock_model.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	# Connected low patches with irregular, more open gaps instead of isolated tall dots.
+	for start in range(0, 500, 32):
+		var grass: Array[Transform3D] = []
+		var rocks: Array[Transform3D] = []
+		for side: float in [-1.0, 1.0]:
+			var center := float(start) + rng.randf_range(3.0, 9.0)
+			for cluster in range(3):
+				if cluster > 0:
+					center += rng.randf_range(6.0, 9.0)
+				var near := rng.randf_range(4.75, 5.35)
+				if center > RAIL_START - 4.0 and center < RAIL_END + 4.0:
+					near += 0.80
+				var count := rng.randi_range(4, 6)
+				for i in range(count):
+					var station := center + (float(i) - 2.0) * 0.83 + rng.randf_range(-0.35, 0.40)
+					var offset := near + (0.40 if i % 2 == 0 else 0.0) + rng.randf_range(-0.10, 0.35)
+					if not valid_ground_cover(station, side):
+						continue
+					var footprint := rng.randf_range(0.75, 1.04)
+					var height := rng.randf_range(0.24, 0.49)
+					var basis := Basis(Vector3.UP, rng.randf_range(-PI, PI)).scaled(Vector3(footprint, height, footprint))
+					grass.append(Transform3D(basis, position_on_route(station, side * offset)))
+				# A few quieter details beyond the shoulder carry the patch into the field.
+				if cluster != 1:
+					var station := center + rng.randf_range(-2.0, 4.0)
+					if not valid_ground_cover(station, side):
+						continue
+					var offset := rng.randf_range(6.5, 9.3)
+					var size := rng.randf_range(0.35, 0.62)
+					var base := position_on_route(station, side * offset) - Vector3.UP * 0.025
+					var basis := Basis(Vector3.UP, rng.randf_range(-PI, PI)).scaled(Vector3.ONE * size)
+					rocks.append(Transform3D(basis, base))
+		add_ground_cover_batch(meadow, grass, 48.0, false)
+		add_ground_cover_batch(rock, rocks, 58.0, true)
+	meadow_model.free()
+	rock_model.free()
+
+func valid_ground_cover(station: float, side: float) -> bool:
+	return station >= 0.0 and station <= LENGTH and not (side > 0.0 and station >= 144.0 and station <= 154.0)
+
+func add_ground_cover_batch(model: MeshInstance3D, poses: Array[Transform3D], cutoff: float, shadows: bool) -> void:
+	if poses.is_empty():
+		return
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.mesh = model.mesh
+	batch.instance_count = poses.size()
+	for i in range(poses.size()):
+		batch.set_instance_transform(i, poses[i] * model.transform)
+	var group := MultiMeshInstance3D.new()
+	group.multimesh = batch
+	group.visibility_range_end = cutoff
+	if not shadows:
+		group.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(group)
 
 func build_field_entrance() -> void:
 	var panels: Array[Transform3D] = []
