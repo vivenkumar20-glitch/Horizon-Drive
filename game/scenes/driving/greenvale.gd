@@ -131,6 +131,10 @@ func build_world() -> void:
 	sky_material.sky_top_color = Color("#5287bc")
 	sky_material.sky_horizon_color = Color("#d4e0e6")
 	sky_material.sky_curve = 0.20
+	# Match both halves at the horizon so clear skies do not expose a grey seam.
+	sky_material.ground_horizon_color = sky_material.sky_horizon_color
+	sky_material.ground_bottom_color = Color("#b7c8cc")
+	sky_material.ground_curve = 0.30
 	sky.sky_material = sky_material
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
