@@ -18,13 +18,14 @@ void fragment() {
 		+ 0.19 * cos(bank * 0.89 - meters.y * 0.11);
 	vec3 bank_tint = mix(vec3(0.85, 0.92, 0.79), vec3(1.14, 1.04, 0.91), smoothstep(0.21, 0.84, patch));
 	ALBEDO = grass * meadow_color.rgb * field_tint * mix(bank_tint, vec3(1.0), smoothstep(14.0, 38.0, edge));
-	if (edge < 2.0) {
+	if (edge < 2.45) {
 		vec3 stone = texture(aggregate, meters * 1.24).rgb;
 		float grain = dot(stone, vec3(0.30, 0.59, 0.11));
 		float side = sign(meters.x);
-		float width = 0.78 + 0.16 * sin(meters.y * 0.29 + side) + 0.12 * sin(meters.y * 0.71 - side);
+		float width = 1.32 + 0.15 * sin(meters.y * 0.29 + side) + 0.11 * sin(meters.y * 0.71 - side);
 		float turf_cover = smoothstep(width - 0.20, width + 0.18, edge + (grass.g - 0.21) * 1.15);
-		vec3 soil = (0.030 + grain * 0.51) * vec3(0.94, 0.90, 0.80);
+		float dust = 0.88 + 0.12 * sin(meters.y * 0.43 + side * 1.4);
+		vec3 soil = (0.044 + grain * 0.54) * vec3(1.02, 0.79, 0.58) * dust;
 		ALBEDO = mix(soil, ALBEDO, turf_cover);
 	}
 	ROUGHNESS = 1.0;

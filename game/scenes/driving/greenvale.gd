@@ -33,6 +33,7 @@ var verified_steering := false
 var verified_braking := false
 var route_progress := ProgressBar.new()
 var drive_paused := false
+var rail_finishes: Dictionary = {}
 var rail_shadow_batches: Array[MultiMeshInstance3D] = []
 var rail_shadow_spans: Array[Vector2] = []
 var last_shadow_station := -1000.0
@@ -382,6 +383,18 @@ func add_rail_batch(scene: PackedScene, placements: Array[Transform3D], stations
 		batch.set_instance_transform(index, placements[index] * imported.transform)
 	var instance := MultiMeshInstance3D.new()
 	instance.multimesh = batch
+	# Retain the source texture, but tame the polished-metal highlights.
+	if imported.mesh.get_surface_count() == 1:
+		var source_material := imported.get_active_material(0) as StandardMaterial3D
+		if source_material != null:
+			if not rail_finishes.has(source_material):
+				var finish := source_material.duplicate() as StandardMaterial3D
+				finish.albedo_color *= Color("#c9c8be")
+				finish.roughness = 0.86
+				finish.metallic = 0.40
+				finish.metallic_specular = 0.30
+				rail_finishes[source_material] = finish
+			instance.material_override = rail_finishes[source_material] as Material
 	instance.visibility_range_end = 132.0
 	add_child(instance)
 	rail_shadow_batches.append(instance)
@@ -405,7 +418,7 @@ func build_roadside_grass() -> void:
 	var rock_model := preload("res://assets/landmarks/meadow-rock.glb").instantiate() as Node3D
 	var meadow := meadow_model.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
 	var rock := rock_model.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
-	# Connected low patches with irregular, more open gaps instead of isolated tall dots.
+	# Overlapping weeds hug each rail; wider clumps alternate with lower dry patches.
 	for start in range(0, 500, 32):
 		var grass: Array[Transform3D] = []
 		var rocks: Array[Transform3D] = []
@@ -413,18 +426,16 @@ func build_roadside_grass() -> void:
 			var center := float(start) + rng.randf_range(3.0, 9.0)
 			for cluster in range(3):
 				if cluster > 0:
-					center += rng.randf_range(6.0, 9.0)
-				var near := rng.randf_range(4.75, 5.35)
-				# Keep the same clearance behind the rails after extending them.
-				near += 0.80
+					center += rng.randf_range(7.8, 10.5)
+				var near := RAIL_OFFSET + rng.randf_range(0.20, 0.58)
 				var count := rng.randi_range(4, 6)
 				for i in range(count):
-					var station := center + (float(i) - 2.0) * 0.83 + rng.randf_range(-0.35, 0.40)
+					var station := center + (float(i) - 2.0) * 1.25 + rng.randf_range(-0.40, 0.45)
 					var offset := near + (0.40 if i % 2 == 0 else 0.0) + rng.randf_range(-0.10, 0.35)
 					if not valid_ground_cover(station, side):
 						continue
-					var footprint := rng.randf_range(0.75, 1.04)
-					var height := rng.randf_range(0.24, 0.49)
+					var footprint := rng.randf_range(1.33, 1.88)
+					var height := rng.randf_range(0.78, 1.43)
 					var basis := Basis(Vector3.UP, rng.randf_range(-PI, PI)).scaled(Vector3(footprint, height, footprint))
 					grass.append(Transform3D(basis, position_on_route(station, side * offset)))
 				# A few quieter details beyond the shoulder carry the patch into the field.
