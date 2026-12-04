@@ -517,7 +517,8 @@ func build_slope_vegetation() -> void:
 				scrub_poses.append(Transform3D(basis, position_on_route(d, side * off) - Vector3.UP * 0.14))
 		add_ground_cover_batch(grass, grass_poses, 56.0, false)
 		for part in hazel_parts:
-			add_ground_cover_batch(part as MeshInstance3D, scrub_poses, 85.0, false)
+			var crown := String(part.name).begins_with("leaves")
+			add_ground_cover_batch(part as MeshInstance3D, scrub_poses, 85.0 if crown else 35.0, false)
 	# A broken hedgerow across the left slope, not a wall around the road.
 	for station in [77.0, 247.0, 409.0]:
 		var hedge: Array[Transform3D] = []
@@ -529,7 +530,8 @@ func build_slope_vegetation() -> void:
 			var basis := Basis(Vector3.UP, rng.randf_range(-PI, PI)).scaled(Vector3(0.67, 0.44, 0.65))
 			hedge.append(Transform3D(basis, position_on_route(d, off) - Vector3.UP * 0.15))
 		for part in hazel_parts:
-			add_ground_cover_batch(part as MeshInstance3D, hedge, 108.0, false)
+			var crown := String(part.name).begins_with("leaves")
+			add_ground_cover_batch(part as MeshInstance3D, hedge, 108.0 if crown else 35.0, false)
 	grass_scene.free()
 	scrub_scene.free()
 	# Mature trees frame selected bends without lining the entire route.
