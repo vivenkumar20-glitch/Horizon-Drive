@@ -321,7 +321,10 @@ func advance(dt: float, gas: bool, brake: bool, steer: float) -> void:
 	speed = clampf(speed + acceleration * dt, 0, maxf(limit, speed - dt * 4))
 	steering = move_toward(steering, steer * 0.45, 1.4 * dt)
 	lateral = clampf(lateral + sin(steering) * speed * dt, -5.5, 5.5)
+	var previous_station := distance_m
 	distance_m = minf(LENGTH, distance_m + cos(steering) * speed * dt)
+	if previous_station < 150.0 and distance_m >= 150.0:
+		print("HD_BEND_150M")
 	if distance_m >= LENGTH:
 		finished = true
 		print("HD_ARRIVED_500M")
