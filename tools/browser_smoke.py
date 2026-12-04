@@ -88,8 +88,18 @@ try:
                 if (last && window.hdCollect) window.hdSamples.push(t - last);
                 last = t; requestAnimationFrame(frame);
               } requestAnimationFrame(frame);""")
+            url = f"http://127.0.0.1:{server.server_port}/"
+            if profile == "baseline":
+                def inject_baseline(route):
+                    response = route.fetch()
+                    html = response.text()
+                    needle = '"args":[]'
+                    assert html.count(needle) == 1
+                    html = html.replace(needle, '"args":["--","--rail-perf-baseline"]')
+                    route.fulfill(response=response, body=html)
+                probe.route(url, inject_baseline)
             with probe.expect_console_message(predicate=lambda m: m.text == "HD_DRIVE_READY", timeout=60000):
-                probe.goto(f"http://127.0.0.1:{server.server_port}/?render={profile}")
+                probe.goto(url)
             canvas = probe.locator("canvas").bounding_box()
             s = min(canvas["width"] / 800, canvas["height"] / 450)
             px = canvas["x"] + (canvas["width"] - 800 * s) / 2

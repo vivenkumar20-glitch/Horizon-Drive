@@ -42,12 +42,7 @@ var pause_panel: Panel
 var credit_panel: Panel
 
 func _ready() -> void:
-	if OS.has_feature("web"):
-		# Fixed A/B testing flag; no arbitrary query text is executed.
-		full_quality_test = JavaScriptBridge.eval("new URLSearchParams(location.search).get('render') === 'baseline'") == true
-		if not full_quality_test:
-			get_viewport().size_changed.connect(apply_web_render_scale)
-			apply_web_render_scale()
+	full_quality_test = "--rail-perf-baseline" in OS.get_cmdline_user_args()
 	build_route()
 	build_world()
 	add_child(car)
@@ -64,6 +59,9 @@ func _ready() -> void:
 	build_controls()
 	update_rail_shadow_budget()
 	update_pose(1.0)
+	if OS.has_feature("web") and not full_quality_test:
+		get_window().size_changed.connect(apply_web_render_scale, CONNECT_DEFERRED)
+		apply_web_render_scale.call_deferred()
 	print("HD_DRIVE_READY")
 	if "--verify" in OS.get_cmdline_user_args():
 		verify_drive()
