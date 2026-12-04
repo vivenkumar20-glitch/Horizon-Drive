@@ -1,8 +1,9 @@
 extends Node3D
 
 const LENGTH := 500.0
-const RAIL_START := 228.0
-const RAIL_END := 276.0
+const RIGHT_GATE_START := 140.0
+const RIGHT_GATE_END := 158.0
+const RAIL_SECTIONS_PER_BATCH := 8
 const RAIL_OFFSET := 4.65
 const RAIL_CENTER_LIMIT := 3.60
 const RAIL_SECTION := preload("res://assets/landmarks/guardrail-section.glb")
@@ -221,32 +222,43 @@ func add_field_batch(scene: PackedScene, placements: Array[Transform3D], cutoff:
 	add_child(instances)
 	source.free()
 
+func guardrail_spans(side: float) -> Array[Vector2]:
+	if side < 0.0:
+		return [Vector2(0.0, LENGTH)]
+	# The tapered ends intrude into this gap by about 4 m each, still leaving
+	# about 10 m of clear opening around the existing 146–152 m farm gate.
+	return [Vector2(0.0, RIGHT_GATE_START), Vector2(RIGHT_GATE_END, LENGTH)]
+
 func build_guardrails() -> void:
-	# The authored beam repeats every four metres along its local X.
 	for side: float in [-1.0, 1.0]:
-		var sections: Array[Transform3D] = []
-		var terminals: Array[Transform3D] = []
 		var direction := -side
-		for start in range(int(RAIL_START), int(RAIL_END), 4):
-			var back := float(start)
-			var front := back + 4.0
-			var a := position_on_route(back if direction > 0.0 else front, side * RAIL_OFFSET)
-			var b := position_on_route(front if direction > 0.0 else back, side * RAIL_OFFSET)
-			var x := (b - a).normalized()
-			var z := x.cross(Vector3.UP).normalized()
-			var y := z.cross(x)
-			var basis := Basis(x * (a.distance_to(b) / 4.0), y, z)
-			sections.append(Transform3D(basis, a))
-		add_rail_batch(RAIL_SECTION, sections)
-		for end_station in [RAIL_START, RAIL_END]:
-			var x := tangent(end_station) * direction
-			var z := x.cross(Vector3.UP).normalized()
-			var y := z.cross(x)
-			# The terminal extends in negative local X; mirror the far end.
-			var outward := -1.0 if (end_station == RAIL_END) == (direction > 0.0) else 1.0
-			terminals.append(Transform3D(Basis(x * outward, y, z),
-				position_on_route(end_station, side * RAIL_OFFSET)))
-		add_rail_batch(RAIL_TERMINAL, terminals)
+		for span: Vector2 in guardrail_spans(side):
+			var sections: Array[Transform3D] = []
+			# Fit the authored four-metre repeat to an even division of the span.
+			var count := ceili((span.y - span.x) / 4.0)
+			var step := (span.y - span.x) / float(count)
+			for index in range(count):
+				var back := span.x + float(index) * step
+				var front := back + step
+				var a := position_on_route(back if direction > 0.0 else front, side * RAIL_OFFSET)
+				var b := position_on_route(front if direction > 0.0 else back, side * RAIL_OFFSET)
+				var x := (b - a).normalized()
+				var z := x.cross(Vector3.UP).normalized()
+				var y := z.cross(x)
+				var basis := Basis(x * (a.distance_to(b) / 4.0), y, z)
+				sections.append(Transform3D(basis, a))
+				# Bounds are local to a stretch, not centered on the whole road.
+				if sections.size() >= RAIL_SECTIONS_PER_BATCH or index == count - 1:
+					add_rail_batch(RAIL_SECTION, sections)
+					sections.clear()
+			for end_station: float in [span.x, span.y]:
+				var x := tangent(end_station) * direction
+				var z := x.cross(Vector3.UP).normalized()
+				var y := z.cross(x)
+				var flip := -1.0 if (end_station == span.y) == (direction > 0.0) else 1.0
+				var pose := Transform3D(Basis(x * flip, y, z),
+					position_on_route(end_station, side * RAIL_OFFSET))
+				add_rail_batch(RAIL_TERMINAL, [pose])
 
 func add_rail_batch(scene: PackedScene, placements: Array[Transform3D]) -> void:
 	# Preserve the authored child transform (the source model is quantized).
@@ -260,15 +272,19 @@ func add_rail_batch(scene: PackedScene, placements: Array[Transform3D]) -> void:
 		batch.set_instance_transform(index, placements[index] * imported.transform)
 	var instance := MultiMeshInstance3D.new()
 	instance.multimesh = batch
-	instance.visibility_range_end = 95.0
+	instance.visibility_range_end = 132.0
 	add_child(instance)
 	source.free()
 
 func constrain_rail_contact(previous_station: float, next_station: float, planned: float) -> float:
-	# Sweep the longitudinal step, so fast steering cannot cross the beam in one tick.
-	if next_station < RAIL_START or previous_station > RAIL_END:
+	if absf(planned) <= RAIL_CENTER_LIMIT:
 		return planned
-	return clampf(planned, -RAIL_CENTER_LIMIT, RAIL_CENTER_LIMIT)
+	var side := signf(planned)
+	# Sweep the same station spans used by the steel beams.
+	for span: Vector2 in guardrail_spans(side):
+		if next_station >= span.x and previous_station <= span.y:
+			return side * RAIL_CENTER_LIMIT
+	return planned
 
 func build_roadside_grass() -> void:
 	var rng := RandomNumberGenerator.new()
@@ -287,8 +303,8 @@ func build_roadside_grass() -> void:
 				if cluster > 0:
 					center += rng.randf_range(6.0, 9.0)
 				var near := rng.randf_range(4.75, 5.35)
-				if center > RAIL_START - 4.0 and center < RAIL_END + 4.0:
-					near += 0.80
+				# Keep the same clearance behind the rails after extending them.
+				near += 0.80
 				var count := rng.randi_range(4, 6)
 				for i in range(count):
 					var station := center + (float(i) - 2.0) * 0.83 + rng.randf_range(-0.35, 0.40)
@@ -603,6 +619,10 @@ func advance(dt: float, gas: bool, brake: bool, steer: float) -> void:
 		speed = maxf(0.0, speed - 12.0 * dt)
 	lateral = limited
 	distance_m = next_station
+	if previous_station < 137.0 and distance_m >= 137.0:
+		print("HD_RAIL_GATE_APPROACH")
+	if previous_station < 464.0 and distance_m >= 464.0:
+		print("HD_RAIL_FINISH_APPROACH")
 	if previous_station < 150.0 and distance_m >= 150.0:
 		print("HD_BEND_150M")
 	if previous_station < 248.0 and distance_m >= 248.0:
@@ -638,25 +658,44 @@ func reset_drive() -> void:
 
 func verify_rail_contact() -> bool:
 	for side: float in [-1.0, 1.0]:
-		reset_drive()
-		distance_m = RAIL_START - 0.1
-		lateral = side * (RAIL_CENTER_LIMIT - 0.05)
-		steering = side * 0.45
-		speed = 8.0
-		advance(1.0/30.0, true, false, side)
-		if not is_equal_approx(lateral, side * RAIL_CENTER_LIMIT) or speed >= 8.0:
-			return false
-		steering = -side * 0.45
-		advance(1.0/30.0, false, false, -side)
-		if absf(lateral) >= RAIL_CENTER_LIMIT:
-			return false
-		# Check that the field access and beyond the exposed stretch remain open.
-		if not is_equal_approx(constrain_rail_contact(145.0, 153.0, side * 5.0), side * 5.0):
-			return false
-		if not is_equal_approx(constrain_rail_contact(277.0, 278.0, side * 5.0), side * 5.0):
-			return false
+		for station: float in [0.0, 228.0, 486.0]:
+			reset_drive()
+			distance_m = station
+			lateral = side * (RAIL_CENTER_LIMIT - 0.05)
+			steering = side * 0.45
+			speed = 8.0
+			advance(1.0/30.0, true, false, side)
+			if not is_equal_approx(lateral, side * RAIL_CENTER_LIMIT) or speed >= 8.0:
+				return false
+			steering = -side * 0.45
+			advance(1.0/30.0, false, false, -side)
+			if absf(lateral) >= RAIL_CENTER_LIMIT:
+				return false
+	# Open approach on the gate side, no corresponding gap on the other rail.
+	if not is_equal_approx(constrain_rail_contact(146.0, 152.0, 5.1), 5.1):
+		return false
+	if not is_equal_approx(constrain_rail_contact(146.0, 152.0, -5.1), -RAIL_CENTER_LIMIT):
+		return false
+	if not is_equal_approx(constrain_rail_contact(157.9, 158.3, 5.1), RAIL_CENTER_LIMIT):
+		return false
+	# Steer into and back out of the opening using the normal arcade handling.
+	reset_drive()
+	distance_m = 145.0
+	lateral = 3.5
+	speed = 7.0
+	steering = 0.45
+	for i in range(24):
+		advance(1.0/60.0, true, false, 1.0)
+	if lateral < 4.65 or distance_m >= RIGHT_GATE_END:
+		return false
+	steering = -0.45
+	for i in range(26):
+		advance(1.0/60.0, false, false, -1.0)
+	if lateral >= RAIL_CENTER_LIMIT or distance_m >= RIGHT_GATE_END:
+		return false
 	reset_drive()
 	print("HD_RAILS_OK")
+	print("HD_RAILS_FULL_AND_GATE_OK")
 	return true
 
 func verify_drive() -> void:

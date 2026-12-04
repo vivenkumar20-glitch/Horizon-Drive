@@ -55,13 +55,16 @@ try:
         with signal("HD_STOPPED"):
             dispatch("touchStart", [touch(635, 3)])
         dispatch("touchEnd", [])
-        with signal("HD_BEND_150M", timeout=90000):
+        with signal("HD_RAIL_GATE_APPROACH", timeout=90000):
             dispatch("touchStart", [touch(730, 4)])
         page.screenshot(path=root / "build/greenvale-drive.png")
         with signal("HD_RAILS_248M", timeout=90000):
             pass
         page.screenshot(path=root / "build/greenvale-guardrails.png")
-        with signal("HD_ARRIVED_500M", timeout=240000):
+        with signal("HD_RAIL_FINISH_APPROACH", timeout=180000):
+            pass
+        page.screenshot(path=root / "build/greenvale-rails-near-finish.png")
+        with signal("HD_ARRIVED_500M", timeout=90000):
             pass
         dispatch("touchEnd", [])
         page.screenshot(path=root / "build/greenvale-arrival.png")
