@@ -150,5 +150,19 @@
         "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/grass_medium_01/grass_medium_01_diff_1k.jpg"
       }
     ]
+  },
+  {
+    "id": "field-broadleaf",
+    "author": "Quaternius",
+    "source": "https://quaternius.itch.io/stylized-nature-megakit",
+    "license": "CC0-1.0",
+    "files": [
+      {
+        "path": "game/assets/vegetation/broadleaf.glb",
+        "url": "https://github.com/anshaneja5/skyline-run/blob/0c41526d8d4130c37c15e219c2c3737fa8cb4ad8/public/assets/models/tree2.glb",
+        "sha256": "c12c15f49f0398302689aedf8fa64e7cb1702b68953156ab8653e96a54347200",
+        "bytes": 446732
+      }
+    ]
   }
 ]
