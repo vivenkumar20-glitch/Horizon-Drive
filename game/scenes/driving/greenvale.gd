@@ -164,6 +164,56 @@ func build_world() -> void:
 		tree.position = position_on_route(d, offset)
 		tree.rotation.y = rng.randf_range(-PI, PI)
 		fit_model(TREE, tree, rng.randf_range(5, 10))
+	build_field_entrance()
+
+func add_field_batch(scene: PackedScene, placements: Array[Transform3D], cutoff: float, mesh_name: String, shadows := true) -> void:
+	var source := scene.instantiate()
+	var model := source.find_children(mesh_name, "MeshInstance3D", true, false)[0] as MeshInstance3D
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.mesh = model.mesh
+	batch.instance_count = placements.size()
+	for i in placements.size():
+		batch.set_instance_transform(i, placements[i])
+	var instances := MultiMeshInstance3D.new()
+	instances.multimesh = batch
+	if not shadows:
+		instances.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	instances.visibility_range_end = cutoff
+	add_child(instances)
+	source.free()
+
+func build_field_entrance() -> void:
+	var panels: Array[Transform3D] = []
+	var continuations: Array[Transform3D] = []
+	var grass: Array[Transform3D] = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 761
+	# Leave a farm vehicle's width between the two runs. The far return leads into pasture.
+	for endpoints: Vector4 in [
+		Vector4(123, 7.1, 128.8, 7.0), Vector4(128.8, 7.0, 134.6, 6.9),
+		Vector4(134.6, 6.9, 140.4, 7.0), Vector4(140.4, 7.0, 146.2, 7.2),
+		Vector4(151.8, 7.5, 157.6, 7.6), Vector4(157.6, 7.6, 163.4, 8.0),
+		Vector4(163.4, 8.0, 169.1, 8.7), Vector4(169.1, 8.7, 171.0, 14.2)
+	]:
+		var a := position_on_route(endpoints.x, endpoints.y)
+		var b := position_on_route(endpoints.z, endpoints.w)
+		var axis := (b - a).normalized()
+		var side := axis.cross(Vector3.UP).normalized()
+		var frame := Basis((b - a) / 5.73, side.cross(axis), side)
+		var pose := Transform3D(frame, (a + b) * 0.5 - Vector3.UP * 0.045)
+		if endpoints.x == 123.0 or endpoints.x == 151.8:
+			panels.append(pose)
+		else:
+			continuations.append(pose)
+		for i in range(2):
+			var t := rng.randf_range(0.07, 0.93)
+			var foot := position_on_route(lerpf(endpoints.x, endpoints.z, t), lerpf(endpoints.y, endpoints.w, t) - rng.randf_range(0.2, 0.75))
+			var size := rng.randf_range(1.1, 1.7)
+			grass.append(Transform3D(Basis(Vector3.UP, rng.randf_range(-PI, PI)).scaled(Vector3.ONE * size), foot))
+	add_field_batch(preload("res://assets/landmarks/farm-fence.glb"), panels, 145.0, "FullPanel")
+	add_field_batch(preload("res://assets/landmarks/farm-fence.glb"), continuations, 145.0, "Continuation")
+	add_field_batch(preload("res://assets/landmarks/field-grass.glb"), grass, 55.0, "*", false)
 
 func build_controls() -> void:
 	add_child(hud)
@@ -207,7 +257,7 @@ func build_controls() -> void:
 	var dialog := AcceptDialog.new()
 	root.add_child(dialog)
 	dialog.title = "Greenvale credits"
-	dialog.dialog_text = "Electric sedan — Innerscene (CC0)\nAsphalt 04 and Grass Ground — Poly Haven (CC0)\nTree low-poly — Ricardo Sanchez (CC BY 4.0)\nsketchfab.com/380660711785\ncreativecommons.org/licenses/by/4.0/"
+	dialog.dialog_text = "Electric sedan — Innerscene (CC0)\nFarm fence — Quaternius (CC0)\nRoad, ground, timber and field grass — Poly Haven (CC0)\nTree low-poly — Ricardo Sanchez (CC BY 4.0)\nsketchfab.com/380660711785\ncreativecommons.org/licenses/by/4.0/"
 	info.pressed.connect(func(): fingers.clear(); dialog.popup_centered())
 
 func _input(event: InputEvent) -> void:
