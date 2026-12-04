@@ -102,13 +102,21 @@ func draw_strip(left: float, right: float, lift: float, material: Material, repe
 	strip.mesh = surface.commit()
 	add_child(strip)
 
-func fit_model(scene: PackedScene, parent: Node3D, height: float) -> void:
+func fit_model(scene: PackedScene, parent: Node3D, height: float, muted_broadleaf := false) -> void:
 	var model := scene.instantiate() as Node3D
 	parent.add_child(model)
 	var bounds := AABB()
 	var first := true
 	for item in model.find_children("*", "MeshInstance3D", true, false):
 		var part := item as MeshInstance3D
+		if muted_broadleaf:
+			for surface in range(part.mesh.get_surface_count()):
+				var source := part.mesh.surface_get_material(surface) as StandardMaterial3D
+				if source == null:
+					continue
+				var material := source.duplicate() as StandardMaterial3D
+				material.albedo_color *= Color("#a9b393") if "Leaves" in source.resource_name else Color("#cdd3c5")
+				part.set_surface_override_material(surface, material)
 		var box: AABB = parent.global_transform.affine_inverse() * part.global_transform * part.get_aabb()
 		if first:
 			bounds = box
@@ -176,7 +184,7 @@ func build_world() -> void:
 		tree.rotation.y = rng.randf_range(-PI, PI)
 		var height := rng.randf_range(5, 10)
 		if i in BROADLEAF_PLACEMENTS:
-			fit_model(BROADLEAF, tree, height)
+			fit_model(BROADLEAF, tree, height, true)
 		else:
 			fit_model(TREE, tree, height)
 	build_field_entrance()
