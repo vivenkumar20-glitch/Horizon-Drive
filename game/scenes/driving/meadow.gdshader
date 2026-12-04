@@ -5,6 +5,8 @@ uniform sampler2D turf : source_color, filter_linear_mipmap_anisotropic, repeat_
 uniform sampler2D aggregate : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec4 meadow_color : source_color = vec4(0.65, 0.75, 0.55, 1.0);
 
+uniform float field_contrast : hint_range(0.0, 1.0) = 0.0;
+
 void fragment() {
 	vec2 meters = UV * 4.0;
 	vec3 grass = texture(turf, UV).rgb;
@@ -17,6 +19,8 @@ void fragment() {
 	float patch = 0.54 + 0.27 * sin(meters.y * 0.17 + sin(bank) * 1.25)
 		+ 0.19 * cos(bank * 0.89 - meters.y * 0.11);
 	vec3 bank_tint = mix(vec3(0.85, 0.92, 0.79), vec3(1.14, 1.04, 0.91), smoothstep(0.21, 0.84, patch));
+	vec3 patchwork = mix(vec3(1.24, 1.10, 0.83), vec3(0.78, 1.02, 0.81), smoothstep(0.38, 0.62, field_patch));
+	field_tint *= mix(vec3(1.0), patchwork, field_contrast * smoothstep(4.0, 12.0, edge));
 	ALBEDO = grass * meadow_color.rgb * field_tint * mix(bank_tint, vec3(1.0), smoothstep(14.0, 38.0, edge));
 	if (edge < 2.45) {
 		vec3 stone = texture(aggregate, meters * 1.24).rgb;

@@ -68,12 +68,16 @@ func _ready() -> void:
 	camera.fov = 64
 	camera.current = true
 	build_controls()
+	if "--field-detail-perf" in OS.get_cmdline_user_args():
+		distance_m = 62.0
 	update_rail_shadow_budget()
 	update_pose(1.0)
 	if OS.has_feature("web") and not full_quality_test:
 		get_window().size_changed.connect(apply_web_render_scale, CONNECT_DEFERRED)
 		apply_web_render_scale.call_deferred()
 	print("HD_DRIVE_READY")
+	if "--field-detail-perf" in OS.get_cmdline_user_args():
+		print("HD_FIELD_PERF %.2f" % get_viewport().scaling_3d_scale)
 	if "--verify" in OS.get_cmdline_user_args():
 		verify_drive()
 
@@ -129,6 +133,7 @@ func build_route() -> void:
 	meadow.shader = preload("res://scenes/driving/meadow.gdshader")
 	meadow.set_shader_parameter("turf", GRASS)
 	meadow.set_shader_parameter("aggregate", ASPHALT)
+	meadow.set_shader_parameter("field_contrast", 0.0 if prior_field_detail_test else 1.0)
 	var edges := PackedFloat32Array([-110, -55, -30, -15, -3.6, 3.6, 15, 30, 55, 110])
 	for i in range(edges.size() - 1):
 		if edges[i] * edges[i + 1] > 0:
@@ -479,7 +484,7 @@ func add_ground_cover_batch(model: MeshInstance3D, poses: Array[Transform3D], cu
 func build_slope_vegetation() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 73141
-	var grass_scene := preload("res://assets/landmarks/field-grass.glb").instantiate() as Node3D
+	var grass_scene := preload("res://assets/landmarks/meadow-cover.glb").instantiate() as Node3D
 	var scrub_scene := preload("res://assets/landmarks/hazel-shrub.glb").instantiate() as Node3D
 	var grass := grass_scene.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
 	var hazel_parts := scrub_scene.find_children("*", "MeshInstance3D", true, false)
@@ -491,17 +496,17 @@ func build_slope_vegetation() -> void:
 			var block := float(start) / 42.0
 			var center := minf(float(start) + rng.randf_range(11.0, 29.0), 492.0)
 			var depth := rng.randf_range(13.0, 25.0) + 4.5 * sin(block * 1.6 + side)
-			for i in range(14):
+			for i in range(8):
 				var angle := float(i) * 2.39996323
 				var radius := sqrt(float(i))
 				var d := clampf(center + cos(angle) * radius * 4.0, 1.0, LENGTH)
 				var off := maxf(8.8, depth + sin(angle) * radius * (2.2 if i < 9 else 3.8))
 				if side > 0.0 and d > 141.0 and d < 157.0 and off < 22.0:
 					continue
-				var wide := rng.randf_range(2.4, 4.4)
-				var height := rng.randf_range(1.25, 2.30)
+				var wide := rng.randf_range(1.75, 2.75)
+				var height := rng.randf_range(0.70, 1.15)
 				var basis := Basis(Vector3.UP, rng.randf_range(-PI, PI)).scaled(Vector3(wide, height, wide))
-				grass_poses.append(Transform3D(basis, position_on_route(d, side * off)))
+				grass_poses.append(Transform3D(basis, position_on_route(d, side * off) - Vector3.UP * 0.10))
 			for i in range(3):
 				var d := clampf(center + rng.randf_range(-12.0, 16.0), 3.0, LENGTH)
 				var off := depth + rng.randf_range(1.0, 19.0)
@@ -509,10 +514,10 @@ func build_slope_vegetation() -> void:
 					continue
 				var size := rng.randf_range(0.34, 0.59)
 				var basis := Basis(Vector3.UP, rng.randf_range(-PI, PI)).scaled(Vector3(size, size * 0.90, size))
-				scrub_poses.append(Transform3D(basis, position_on_route(d, side * off)))
-		add_ground_cover_batch(grass, grass_poses, 61.0, false)
+				scrub_poses.append(Transform3D(basis, position_on_route(d, side * off) - Vector3.UP * 0.14))
+		add_ground_cover_batch(grass, grass_poses, 56.0, false)
 		for part in hazel_parts:
-			add_ground_cover_batch(part as MeshInstance3D, scrub_poses, 105.0, false)
+			add_ground_cover_batch(part as MeshInstance3D, scrub_poses, 85.0, false)
 	# A broken hedgerow across the left slope, not a wall around the road.
 	for station in [77.0, 247.0, 409.0]:
 		var hedge: Array[Transform3D] = []
@@ -522,20 +527,21 @@ func build_slope_vegetation() -> void:
 			var d := float(station) + float(i) * 3.3
 			var off := -36.0 - float(i) * 2.5 + rng.randf_range(-0.8, 0.8)
 			var basis := Basis(Vector3.UP, rng.randf_range(-PI, PI)).scaled(Vector3(0.67, 0.44, 0.65))
-			hedge.append(Transform3D(basis, position_on_route(d, off)))
+			hedge.append(Transform3D(basis, position_on_route(d, off) - Vector3.UP * 0.15))
 		for part in hazel_parts:
-			add_ground_cover_batch(part as MeshInstance3D, hedge, 125.0, false)
+			add_ground_cover_batch(part as MeshInstance3D, hedge, 108.0, false)
 	grass_scene.free()
 	scrub_scene.free()
 	# Mature trees frame selected bends without lining the entire route.
-	for planting: Vector3 in [Vector3(59, 11.5, 9.1), Vector3(78, 16, 8.2),
-			Vector3(183, 20, 9.7), Vector3(278, 12, 10.3), Vector3(294, 18, 8.9),
-			Vector3(402, 20, 10.1), Vector3(441, 13.5, 8.6)]:
+	for planting: Vector3 in [Vector3(72, 21, 8.1), Vector3(184, 24, 8.7), Vector3(278, 16, 9.2),
+			Vector3(294, 25, 8.6), Vector3(405, 22, 8.9), Vector3(486, 25, 8.3)]:
 		var tree := Node3D.new()
 		add_child(tree)
 		tree.position = position_on_route(planting.x, planting.y)
 		tree.rotation.y = rng.randf_range(-PI, PI)
 		fit_model(BROADLEAF, tree, planting.z, true)
+		for node in tree.find_children("*", "MeshInstance3D", true, false):
+			(node as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func build_field_entrance() -> void:
 	var panels: Array[Transform3D] = []
