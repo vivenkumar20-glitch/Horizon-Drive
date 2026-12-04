@@ -252,5 +252,27 @@
         "sha256": "41147d9ae66a4d01e8a918a0d5361edd2f99f4c3750d9593ca08ab42fde4ebc0"
       }
     ]
+  },
+  {
+    "id": "greenvale-cloud-cover",
+    "author": "tevy / iruizsalinas",
+    "source": "https://tevy.dev/skies/scattered-cumulus",
+    "license": "CC0-1.0",
+    "conversion": "Derived 1024×512 transparent cover from the pinned 2K panorama. Extracted cloud luminance and opacity, excluded the baked ground and sun, softened the horizon and rotated the original cloud band. Lossless WebP. No new sky art generated.",
+    "upstream": [
+      {
+        "url": "https://tevy.dev/skies/scattered-cumulus/v1/2k.jpg",
+        "sha256": "6b12493732f9c0935ce6ffb4fb5b84d3705f288604fef08207f0758b0c8879af",
+        "bytes": 129516
+      }
+    ],
+    "files": [
+      {
+        "path": "game/assets/landmarks/greenvale-clouds.webp",
+        "url": "https://tevy.dev/skies/scattered-cumulus/v1/2k.jpg",
+        "sha256": "98f47bc59658ecbe31a40ef95142fe1decb497d0c30ba4343584388e890f7704",
+        "bytes": 87554
+      }
+    ]
   }
 ]
