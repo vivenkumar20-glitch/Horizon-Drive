@@ -274,5 +274,27 @@
         "bytes": 87554
       }
     ]
+  },
+  {
+    "id": "greenvale-hazel-shrub",
+    "author": "tevy / iruizsalinas",
+    "source": "https://tevy.dev/models/hazel-shrub",
+    "license": "CC0-1.0",
+    "conversion": "Pinned LOD2, 1,070 triangles. Expanded meshopt and quantized vertex data and converted embedded Basis textures to PNG for Godot. Original leaves, stems, and stool retained.",
+    "upstream": [
+      {
+        "url": "https://tevy.dev/models/hazel-shrub/v1/lod2.glb",
+        "sha256": "64cae6a617c34e83efcd3db9d03976ca334c6327da91b7eb9817248747d2d789",
+        "bytes": 97288
+      }
+    ],
+    "files": [
+      {
+        "path": "game/assets/landmarks/hazel-shrub.glb",
+        "url": "https://tevy.dev/models/hazel-shrub/v1/lod2.glb",
+        "sha256": "9bc8fe3337b25b2d8e38cbc836262981daaf3d801414c0b23fb7a952d63629b2",
+        "bytes": 249680
+      }
+    ]
   }
 ]

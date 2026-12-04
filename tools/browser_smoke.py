@@ -93,26 +93,19 @@ try:
                 last = t; requestAnimationFrame(frame);
               } requestAnimationFrame(frame);""")
             url = f"http://127.0.0.1:{server.server_port}/"
-            if profile == "baseline":
-                def inject_baseline(route):
-                    response = route.fetch()
-                    html = response.text()
-                    needle = '"args":[]'
-                    assert html.count(needle) == 1
-                    html = html.replace(needle, '"args":["--","--tree-layout-baseline"]')
-                    route.fulfill(response=response, body=html)
-                probe.route(url, inject_baseline)
-            with probe.expect_console_message(predicate=lambda m: m.text == "HD_DRIVE_READY", timeout=60000):
+            def inject_profile(route):
+                response = route.fetch()
+                html = response.text()
+                needle = '"args":[]'
+                assert html.count(needle) == 1
+                args = ["--", "--field-detail-perf"]
+                if profile == "baseline":
+                    args.append("--field-detail-baseline")
+                html = html.replace(needle, '"args":' + json.dumps(args))
+                route.fulfill(response=response, body=html)
+            probe.route(url, inject_profile)
+            with probe.expect_console_message(predicate=lambda m: m.text.startswith("HD_FIELD_PERF "), timeout=60000) as signal:
                 probe.goto(url)
-            canvas = probe.locator("canvas").bounding_box()
-            s = min(canvas["width"] / 800, canvas["height"] / 450)
-            px = canvas["x"] + (canvas["width"] - 800 * s) / 2
-            py = canvas["y"] + (canvas["height"] - 450 * s) / 2
-            session = probe.context.new_cdp_session(probe)
-            start = {"type": "touchStart", "touchPoints": [{"x": px + 730 * s, "y": py + 405 * s, "id": 1}]}
-            with probe.expect_console_message(predicate=lambda m: m.text.startswith(f"HD_RENDER_PROFILE {profile} "),
-                                              timeout=40000) as signal:
-                session.send("Input.dispatchTouchEvent", start)
             scale = float(signal.value.text.rsplit(" ", 1)[1])
             # Slow software rendering can take several hundred ms per frame.
             # Wait for a matched number of steady samples, not a 4-second wall clock.
@@ -121,7 +114,6 @@ try:
             probe.wait_for_function("window.hdSamples.length >= 24", timeout=75000)
             samples = sorted(probe.evaluate("window.hdCollect = false; window.hdSamples.slice(0, 24)"))
             probe.screenshot(path=root / f"build/greenvale-high-dpi-{profile}.png")
-            session.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
             probe.close()
             assert len(samples) >= 8, (profile, len(samples))
             return {"scale": scale, "frames": len(samples), "median_ms": round(samples[len(samples)//2], 2),
@@ -132,7 +124,7 @@ try:
         perf = {profile: render_probe(profile) for profile in ("baseline", "optimized")}
         assert perf["baseline"]["scale"] == 1.0 and perf["optimized"]["scale"] == 1.0, perf
         (root / "build/greenvale-frame-pacing.json").write_text(json.dumps(perf, indent=2) + "\n")
-        print("Greenvale previous vs grouped trees, full-resolution SwiftShader frame timings (not a real-phone benchmark)", perf)
+        print("Greenvale previous vs denser fields, full-resolution SwiftShader frame timings (not a real-phone benchmark)", perf)
         browser.close()
 finally:
     server.shutdown()

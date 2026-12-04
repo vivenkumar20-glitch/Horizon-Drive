@@ -5,13 +5,16 @@ uniform sampler2D turf : source_color, filter_linear_mipmap_anisotropic, repeat_
 uniform sampler2D aggregate : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec4 meadow_color : source_color = vec4(0.65, 0.75, 0.55, 1.0);
 
+uniform vec3 dry_field = vec3(1.02, 0.96, 0.85);
+uniform vec3 green_field = vec3(0.91, 1.07, 0.93);
+
 void fragment() {
 	vec2 meters = UV * 4.0;
 	vec3 grass = texture(turf, UV).rgb;
 	float edge = abs(meters.x) - 3.6;
 	// Broad, low-contrast patches break up the repeating turf without new texture reads.
 	float field_patch = 0.5 + 0.5 * sin(meters.x * 0.058 + sin(meters.y * 0.083) * 1.8) * sin(meters.y * 0.031 + meters.x * 0.023);
-	vec3 field_tint = mix(vec3(1.02, 0.96, 0.85), vec3(0.91, 1.07, 0.93), field_patch);
+	vec3 field_tint = mix(dry_field, green_field, field_patch);
 	// Irregular shorter grass and dry ground transition into the taller model patches.
 	float bank = meters.x * 0.65;
 	float patch = 0.54 + 0.27 * sin(meters.y * 0.17 + sin(bank) * 1.25)
