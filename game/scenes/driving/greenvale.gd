@@ -260,7 +260,9 @@ func add_rail_batch(scene: PackedScene, placements: Array[Transform3D]) -> void:
 		batch.set_instance_transform(index, placements[index] * imported.transform)
 	var instance := MultiMeshInstance3D.new()
 	instance.multimesh = batch
-	instance.visibility_range_end = 95.0
+	# These four low-detail batches are frustum-culled normally. A hard range
+	# cutoff here made an entire rail appear at once during the approach.
+	instance.add_to_group("greenvale_rail_visuals")
 	add_child(instance)
 	source.free()
 
@@ -565,6 +567,10 @@ func advance(dt: float, gas: bool, brake: bool, steer: float) -> void:
 		speed = maxf(0.0, speed - 12.0 * dt)
 	lateral = limited
 	distance_m = next_station
+	if previous_station < 130.0 and distance_m >= 130.0:
+		print("HD_RAIL_APPROACH_FAR")
+	if previous_station < 195.0 and distance_m >= 195.0:
+		print("HD_RAIL_APPROACH_NEAR")
 	if previous_station < 150.0 and distance_m >= 150.0:
 		print("HD_BEND_150M")
 	if previous_station < 248.0 and distance_m >= 248.0:
@@ -599,6 +605,14 @@ func reset_drive() -> void:
 	print("HD_RESTARTED")
 
 func verify_rail_contact() -> bool:
+	var visuals := get_tree().get_nodes_in_group("greenvale_rail_visuals")
+	if visuals.size() != 4:
+		return false
+	for visual in visuals:
+		var batch := visual as MultiMeshInstance3D
+		if batch == null or batch.visibility_range_begin != 0.0 or batch.visibility_range_end != 0.0:
+			return false
+	print("HD_RAIL_APPROACH_NO_HARD_CUTOFF")
 	for side: float in [-1.0, 1.0]:
 		reset_drive()
 		distance_m = RAIL_START - 0.1
