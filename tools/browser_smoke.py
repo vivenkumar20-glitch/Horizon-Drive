@@ -99,7 +99,7 @@ try:
                     html = response.text()
                     needle = '"args":[]'
                     assert html.count(needle) == 1
-                    html = html.replace(needle, '"args":["--","--tree-layout-baseline"]')
+                    html = html.replace(needle, '"args":["--","--field-detail-baseline"]')
                     route.fulfill(response=response, body=html)
                 probe.route(url, inject_baseline)
             with probe.expect_console_message(predicate=lambda m: m.text == "HD_DRIVE_READY", timeout=60000):
@@ -132,7 +132,7 @@ try:
         perf = {profile: render_probe(profile) for profile in ("baseline", "optimized")}
         assert perf["baseline"]["scale"] == 1.0 and perf["optimized"]["scale"] == 1.0, perf
         (root / "build/greenvale-frame-pacing.json").write_text(json.dumps(perf, indent=2) + "\n")
-        print("Greenvale previous vs grouped trees, full-resolution SwiftShader frame timings (not a real-phone benchmark)", perf)
+        print("Greenvale previous vs denser fields, full-resolution SwiftShader frame timings (not a real-phone benchmark)", perf)
         browser.close()
 finally:
     server.shutdown()

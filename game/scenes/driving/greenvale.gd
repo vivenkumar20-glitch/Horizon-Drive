@@ -39,6 +39,7 @@ var rail_shadow_spans: Array[Vector2] = []
 var last_shadow_station := -1000.0
 var full_quality_test := false
 var prior_tree_layout_test := false
+var prior_field_detail_test := false
 var smooth_graphics := false
 var graphics_button: Button
 var pause_layer: Control
@@ -48,6 +49,7 @@ var credit_panel: Panel
 func _ready() -> void:
 	full_quality_test = "--rail-perf-baseline" in OS.get_cmdline_user_args()
 	prior_tree_layout_test = "--tree-layout-baseline" in OS.get_cmdline_user_args()
+	prior_field_detail_test = "--field-detail-baseline" in OS.get_cmdline_user_args()
 	if OS.has_feature("web"):
 		var preferences := ConfigFile.new()
 		if preferences.load("user://graphics.cfg") == OK:
@@ -279,6 +281,8 @@ func build_world() -> void:
 		batch_roadside_trees(tree_chunks)
 	build_field_entrance()
 	build_roadside_grass()
+	if not prior_field_detail_test:
+		build_slope_vegetation()
 	build_guardrails()
 
 func countryside_grove(d: float, offset: float) -> Vector2:
@@ -389,10 +393,10 @@ func add_rail_batch(scene: PackedScene, placements: Array[Transform3D], stations
 		if source_material != null:
 			if not rail_finishes.has(source_material):
 				var finish := source_material.duplicate() as StandardMaterial3D
-				finish.albedo_color *= Color("#c9c8be")
+				finish.albedo_color *= Color("#c9c8be") if prior_field_detail_test else Color("#9a9d95")
 				finish.roughness = 0.86
 				finish.metallic = 0.40
-				finish.metallic_specular = 0.30
+				finish.metallic_specular = 0.30 if prior_field_detail_test else 0.17
 				rail_finishes[source_material] = finish
 			instance.material_override = rail_finishes[source_material] as Material
 	instance.visibility_range_end = 132.0
@@ -471,6 +475,67 @@ func add_ground_cover_batch(model: MeshInstance3D, poses: Array[Transform3D], cu
 	if not shadows:
 		group.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(group)
+
+func build_slope_vegetation() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 73141
+	var grass_scene := preload("res://assets/landmarks/field-grass.glb").instantiate() as Node3D
+	var scrub_scene := preload("res://assets/landmarks/hazel-shrub.glb").instantiate() as Node3D
+	var grass := grass_scene.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	var hazel_parts := scrub_scene.find_children("*", "MeshInstance3D", true, false)
+	for start in range(0, 500, 42):
+		var grass_poses: Array[Transform3D] = []
+		var scrub_poses: Array[Transform3D] = []
+		for side: float in [-1.0, 1.0]:
+			# Patches switch depth between bends, not two new stripes beside the road.
+			var block := float(start) / 42.0
+			var center := minf(float(start) + rng.randf_range(11.0, 29.0), 492.0)
+			var depth := rng.randf_range(13.0, 25.0) + 4.5 * sin(block * 1.6 + side)
+			for i in range(14):
+				var angle := float(i) * 2.39996323
+				var radius := sqrt(float(i))
+				var d := clampf(center + cos(angle) * radius * 4.0, 1.0, LENGTH)
+				var off := maxf(8.8, depth + sin(angle) * radius * (2.2 if i < 9 else 3.8))
+				if side > 0.0 and d > 141.0 and d < 157.0 and off < 22.0:
+					continue
+				var wide := rng.randf_range(2.4, 4.4)
+				var height := rng.randf_range(1.25, 2.30)
+				var basis := Basis(Vector3.UP, rng.randf_range(-PI, PI)).scaled(Vector3(wide, height, wide))
+				grass_poses.append(Transform3D(basis, position_on_route(d, side * off)))
+			for i in range(3):
+				var d := clampf(center + rng.randf_range(-12.0, 16.0), 3.0, LENGTH)
+				var off := depth + rng.randf_range(1.0, 19.0)
+				if side > 0.0 and d > 141.0 and d < 157.0 and off < 22.0:
+					continue
+				var size := rng.randf_range(0.34, 0.59)
+				var basis := Basis(Vector3.UP, rng.randf_range(-PI, PI)).scaled(Vector3(size, size * 0.90, size))
+				scrub_poses.append(Transform3D(basis, position_on_route(d, side * off)))
+		add_ground_cover_batch(grass, grass_poses, 61.0, false)
+		for part in hazel_parts:
+			add_ground_cover_batch(part as MeshInstance3D, scrub_poses, 105.0, false)
+	# A broken hedgerow across the left slope, not a wall around the road.
+	for station in [77.0, 247.0, 409.0]:
+		var hedge: Array[Transform3D] = []
+		for i in range(8):
+			if i == 4:
+				continue
+			var d := float(station) + float(i) * 3.3
+			var off := -36.0 - float(i) * 2.5 + rng.randf_range(-0.8, 0.8)
+			var basis := Basis(Vector3.UP, rng.randf_range(-PI, PI)).scaled(Vector3(0.67, 0.44, 0.65))
+			hedge.append(Transform3D(basis, position_on_route(d, off)))
+		for part in hazel_parts:
+			add_ground_cover_batch(part as MeshInstance3D, hedge, 125.0, false)
+	grass_scene.free()
+	scrub_scene.free()
+	# Mature trees frame selected bends without lining the entire route.
+	for planting: Vector3 in [Vector3(59, 11.5, 9.1), Vector3(78, 16, 8.2),
+			Vector3(183, 20, 9.7), Vector3(278, 12, 10.3), Vector3(294, 18, 8.9),
+			Vector3(402, 20, 10.1), Vector3(441, 13.5, 8.6)]:
+		var tree := Node3D.new()
+		add_child(tree)
+		tree.position = position_on_route(planting.x, planting.y)
+		tree.rotation.y = rng.randf_range(-PI, PI)
+		fit_model(BROADLEAF, tree, planting.z, true)
 
 func build_field_entrance() -> void:
 	var panels: Array[Transform3D] = []
@@ -592,7 +657,7 @@ func build_pause(root: Control) -> void:
 	)
 	var labels := Label.new()
 	credit_panel.add_child(labels)
-	labels.text = "Greenvale credits\n\nSedan: Innerscene (CC0)\nFence and broadleaf: Quaternius (CC0)\nRoad, ground, timber, grass: Poly Haven (CC0)\nRoadside tree: Ricardo Sanchez (CC BY 4.0)\nsketchfab.com/380660711785\nSteel rails, meadow models and sky: tevy (CC0)"
+	labels.text = "Greenvale credits\n\nSedan: Innerscene (CC0)\nFence and broadleaf: Quaternius (CC0)\nRoad, ground, timber, grass: Poly Haven (CC0)\nRoadside tree: Ricardo Sanchez (CC BY 4.0)\nsketchfab.com/380660711785\nSteel rails, meadow, hazel and sky: tevy (CC0)"
 	labels.position = Vector2(15, 16)
 	labels.add_theme_font_size_override("font_size", 14)
 	var back := menu_button(credit_panel, "Back", 194)
@@ -721,7 +786,7 @@ func _physics_process(dt: float) -> void:
 	if gas and distance_m > 1.0 and not verified_motion:
 		verified_motion = true
 		print("HD_MOVING")
-		print("HD_RENDER_PROFILE %s %.2f" % ["baseline" if full_quality_test or prior_tree_layout_test else "optimized", get_viewport().scaling_3d_scale])
+		print("HD_RENDER_PROFILE %s %.2f" % ["baseline" if full_quality_test or prior_tree_layout_test or prior_field_detail_test else "optimized", get_viewport().scaling_3d_scale])
 	if absf(steering) > 0.1 and speed > 1.0 and not verified_steering:
 		verified_steering = true
 		print("HD_STEERING")
