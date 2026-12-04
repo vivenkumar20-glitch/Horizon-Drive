@@ -58,6 +58,9 @@ try:
         with signal("HD_BEND_150M", timeout=90000):
             dispatch("touchStart", [touch(730, 4)])
         page.screenshot(path=root / "build/greenvale-drive.png")
+        with signal("HD_RAILS_248M", timeout=90000):
+            pass
+        page.screenshot(path=root / "build/greenvale-guardrails.png")
         with signal("HD_ARRIVED_500M", timeout=240000):
             pass
         dispatch("touchEnd", [])

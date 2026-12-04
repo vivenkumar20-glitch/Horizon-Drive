@@ -164,5 +164,49 @@
         "bytes": 446732
       }
     ]
+  },
+  {
+    "id": "greenvale-guardrail-section",
+    "author": "tevy / iruizsalinas",
+    "source": "https://tevy.dev/models/guardrail-section",
+    "license": "CC0-1.0",
+    "conversion": "Pinned v1 LOD2. Expanded meshopt and quantized vertex data, and decoded embedded Basis textures to PNG. Shapes and material assignments preserved. The end-terminal material is double-sided to support mirroring.",
+    "upstream": [
+      {
+        "url": "https://tevy.dev/models/guardrail-section/v1/lod2.glb",
+        "sha256": "4a61225a9b5e9e2788a0ddacee8ef1dbce8bb6e962706755691188bdf15e3739",
+        "bytes": 72084
+      }
+    ],
+    "files": [
+      {
+        "path": "game/assets/landmarks/guardrail-section.glb",
+        "url": "https://tevy.dev/models/guardrail-section/v1/lod2.glb",
+        "sha256": "a34021d185a4ad8c92501e08fcf377ab40840a746095dd6ac2d74626d5b68a20",
+        "bytes": 182848
+      }
+    ]
+  },
+  {
+    "id": "greenvale-guardrail-end",
+    "author": "tevy / iruizsalinas",
+    "source": "https://tevy.dev/models/guardrail-end",
+    "license": "CC0-1.0",
+    "conversion": "Pinned v1 LOD2. Expanded meshopt and quantized vertex data, and decoded embedded Basis textures to PNG. Shapes and material assignments preserved. The end-terminal material is double-sided to support mirroring.",
+    "upstream": [
+      {
+        "url": "https://tevy.dev/models/guardrail-end/v1/lod2.glb",
+        "sha256": "f2b93fd464b940139826ea5e618d2af005980300ea95cd1fabcb8c3a738ccddd",
+        "bytes": 83392
+      }
+    ],
+    "files": [
+      {
+        "path": "game/assets/landmarks/guardrail-end.glb",
+        "url": "https://tevy.dev/models/guardrail-end/v1/lod2.glb",
+        "sha256": "f2b4fc0e19d396bc8ff5c9ee3d9ecd0b4e10e30a783554c850c60ffaff2cd859",
+        "bytes": 206248
+      }
+    ]
   }
 ]
