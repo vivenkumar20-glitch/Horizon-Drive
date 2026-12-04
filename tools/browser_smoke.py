@@ -25,8 +25,8 @@ try:
         x0 = box["x"] + (box["width"] - 800 * scale) / 2
         y0 = box["y"] + (box["height"] - 450 * scale) / 2
 
-        def touch(x, finger):
-            return {"x": x0 + x * scale, "y": y0 + 405 * scale, "id": finger}
+        def touch(x, finger, y=405):
+            return {"x": x0 + x * scale, "y": y0 + y * scale, "id": finger}
 
         def dispatch(kind, points):
             cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": points})
@@ -34,7 +34,19 @@ try:
         def signal(name, timeout=45000):
             return page.expect_console_message(predicate=lambda msg: name == msg.text, timeout=timeout)
 
+        def tap(x, y):
+            dispatch("touchStart", [touch(x, 20, y)])
+            dispatch("touchEnd", [])
+
         page.screenshot(path=root / "build/greenvale-spawn.png")
+        with signal("HD_PAUSED"):
+            tap(760, 64)
+        with signal("HD_CREDITS"):
+            tap(400, 277)
+        with signal("HD_PAUSE_MENU"):
+            tap(400, 312)
+        with signal("HD_RESUMED"):
+            tap(400, 187)
         with signal("HD_MOVING"):
             dispatch("touchStart", [touch(730, 1)])
         with signal("HD_STEERING"):
@@ -54,7 +66,11 @@ try:
             dispatch("touchStart", [touch(730, 5)])
         dispatch("touchEnd", [])
         page.screenshot(path=root / "build/greenvale-restart.png")
-        print("500 m arrival and touch restart passed")
+        with signal("HD_PAUSED"):
+            tap(760, 64)
+        with signal("HD_RESTARTED"):
+            tap(400, 230)
+        print("Pause, Credits, Resume, menu Restart, and 500 m touch drive passed")
         print("Landscape touch acceleration, steering and braking passed", browser.version)
         browser.close()
 finally:
