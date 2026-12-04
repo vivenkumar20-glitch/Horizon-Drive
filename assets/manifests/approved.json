@@ -214,7 +214,7 @@
     "author": "tevy / iruizsalinas",
     "source": "https://tevy.dev/models/meadow-grass-patch",
     "license": "CC0-1.0",
-    "conversion": "Expanded meshopt buffers and quantized attributes; transcoded embedded Basis textures to PNG for Godot. No remodeling.",
+    "conversion": "Expanded meshopt buffers and quantized attributes; transcoded embedded Basis textures to PNG for Godot. No remodeling. The distance image is a cropped 128 px orthographic render of this imported model.",
     "upstream": [
       {
         "url": "https://tevy.dev/models/meadow-grass-patch/v1/lod2.glb",
@@ -228,6 +228,12 @@
         "url": "https://tevy.dev/models/meadow-grass-patch/v1/lod2.glb",
         "bytes": 208204,
         "sha256": "497d2e1c81f78beb5e513bdf9c653af782ba4f7571015490dd3faa6b9b31ca96"
+      },
+      {
+        "path": "game/assets/landmarks/meadow-distance.png",
+        "url": "https://tevy.dev/models/meadow-grass-patch/v1/lod2.glb",
+        "bytes": 21899,
+        "sha256": "5f06e05f46439d34711826cab4affb1f6b5f59a906e5ebe8e9ed9db4927a2595"
       }
     ]
   },
@@ -280,7 +286,7 @@
     "author": "tevy / iruizsalinas",
     "source": "https://tevy.dev/models/hazel-shrub",
     "license": "CC0-1.0",
-    "conversion": "Pinned LOD2, 1,070 triangles. Expanded meshopt and quantized vertex data and converted embedded Basis textures to PNG for Godot. Original leaves, stems, and stool retained.",
+    "conversion": "Pinned LOD2, 1,070 triangles. Expanded meshopt and quantized vertex data and converted embedded Basis textures to PNG for Godot. Original leaves, stems, and stool retained. The distance image is a cropped 128 px orthographic render of this imported model.",
     "upstream": [
       {
         "url": "https://tevy.dev/models/hazel-shrub/v1/lod2.glb",
@@ -294,6 +300,12 @@
         "url": "https://tevy.dev/models/hazel-shrub/v1/lod2.glb",
         "sha256": "9bc8fe3337b25b2d8e38cbc836262981daaf3d801414c0b23fb7a952d63629b2",
         "bytes": 249680
+      },
+      {
+        "path": "game/assets/landmarks/hazel-distance.png",
+        "url": "https://tevy.dev/models/hazel-shrub/v1/lod2.glb",
+        "bytes": 21307,
+        "sha256": "9d525087ff2ddc2a52033883c556992acdaee1edc43ccec800402b9281e67b97"
       }
     ]
   }

@@ -1,0 +1,21 @@
+extends SceneTree
+
+# Loaded into the exported game by scenery_distance.py. The gameplay entry scene
+# and its actual chase pose are used; only the car's station is held for capture.
+func _initialize() -> void:
+	call_deferred("inspect")
+
+func inspect() -> void:
+	var scene = load("res://scenes/driving/greenvale.tscn").instantiate()
+	root.add_child(scene)
+	scene.set_physics_process(false)
+	for station in QA_STATIONS:
+		scene.distance_m = station
+		scene.update_pose(1.0)
+		scene.update_rail_shadow_budget()
+		for frame in 6:
+			await RenderingServer.frame_post_draw
+		JavaScriptBridge.eval("window.renderScale = %f; window.station = %d" % [root.scaling_3d_scale, station], true)
+		while not JavaScriptBridge.eval("window.advance === %d" % station, true):
+			await process_frame
+	quit()
