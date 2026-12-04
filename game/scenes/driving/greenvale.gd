@@ -23,7 +23,11 @@ var finished := false
 var verified_motion := false
 var verified_steering := false
 var verified_braking := false
-var credits := Label.new()
+var route_progress := ProgressBar.new()
+var drive_paused := false
+var pause_layer: Control
+var pause_panel: Panel
+var credit_panel: Panel
 
 func _ready() -> void:
 	build_route()
@@ -238,6 +242,101 @@ func build_field_entrance() -> void:
 	add_field_batch(preload("res://assets/landmarks/farm-fence.glb"), continuations, 145.0, "Continuation")
 	add_field_batch(preload("res://assets/landmarks/field-grass.glb"), grass, 55.0, "*", false)
 
+func hud_icon(kind: String) -> Texture2D:
+	var shapes := {
+		"Left": '<path d="M20 6L9 16l11 10"/>',
+		"Right": '<path d="M12 6l11 10-11 10"/>',
+		"Brake": '<rect x="6" y="10" width="20" height="12" rx="3"/><path d="M11 16h10"/>',
+		"Drive": '<rect x="11" y="4" width="10" height="24" rx="3"/><path d="M14 10h4m-4 6h4m-4 6h4"/>',
+		"Pause": '<path d="M11 8v16m10-16v16"/>'
+	}
+	var svg: String = '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="#eef5f1" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">' + String(shapes[kind]) + '</svg>'
+	var bitmap := Image.new()
+	if bitmap.load_svg_from_string(svg) != OK:
+		return null
+	return ImageTexture.create_from_image(bitmap)
+
+func hud_box(color: Color, border: Color, radius: int) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = color
+	box.border_color = border
+	box.set_border_width_all(1)
+	box.set_corner_radius_all(radius)
+	return box
+
+func menu_button(panel: Control, caption: String, y: float) -> Button:
+	var button := Button.new()
+	panel.add_child(button)
+	button.text = caption
+	button.position = Vector2(30, y)
+	button.size = Vector2(260, 38)
+	button.focus_mode = Control.FOCUS_NONE
+	return button
+
+func set_drive_paused(next: bool) -> void:
+	if next == drive_paused:
+		return
+	fingers.clear()
+	drive_paused = next
+	pause_layer.visible = next
+	pause_panel.visible = true
+	credit_panel.visible = false
+	refresh_touch_states()
+	print("HD_PAUSED" if next else "HD_RESUMED")
+
+func refresh_touch_states() -> void:
+	var held := fingers.values()
+	for key in touch_zones:
+		var button := touch_zones[key] as Button
+		button.set_pressed_no_signal(held.has(key))
+
+func build_pause(root: Control) -> void:
+	var overlay := ColorRect.new()
+	pause_layer = overlay
+	root.add_child(overlay)
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.color = Color(0.035, 0.065, 0.065, 0.58)
+	pause_panel = Panel.new()
+	credit_panel = Panel.new()
+	for panel in [pause_panel, credit_panel]:
+		overlay.add_child(panel)
+		panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+		panel.offset_left = -160
+		panel.offset_right = 160
+		panel.offset_top = -125
+		panel.offset_bottom = 125
+		panel.add_theme_stylebox_override("panel", hud_box(Color("#1b2b2a"), Color("#5a726d"), 13))
+	var title := Label.new()
+	pause_panel.add_child(title)
+	title.text = "Drive paused"
+	title.position = Vector2(30, 20)
+	title.add_theme_font_size_override("font_size", 24)
+	var resume := menu_button(pause_panel, "Resume", 66)
+	var restart := menu_button(pause_panel, "Restart drive", 112)
+	var info := menu_button(pause_panel, "Credits", 158)
+	resume.pressed.connect(func(): set_drive_paused(false))
+	restart.pressed.connect(func():
+		reset_drive()
+		set_drive_paused(false)
+	)
+	info.pressed.connect(func():
+		pause_panel.hide()
+		credit_panel.show()
+		print("HD_CREDITS")
+	)
+	var labels := Label.new()
+	credit_panel.add_child(labels)
+	labels.text = "Greenvale credits\n\nSedan: Innerscene (CC0)\nFence and broadleaf: Quaternius (CC0)\nRoad, ground, timber, grass: Poly Haven (CC0)\nRoadside tree: Ricardo Sanchez (CC BY 4.0)\nsketchfab.com/380660711785"
+	labels.position = Vector2(15, 16)
+	labels.add_theme_font_size_override("font_size", 14)
+	var back := menu_button(credit_panel, "Back", 194)
+	back.pressed.connect(func():
+		credit_panel.hide()
+		pause_panel.show()
+		print("HD_PAUSE_MENU")
+	)
+	overlay.hide()
+
 func build_controls() -> void:
 	add_child(hud)
 	var root := Control.new()
@@ -248,11 +347,21 @@ func build_controls() -> void:
 	readout.position = Vector2(20, 12)
 	readout.add_theme_font_size_override("font_size", 20)
 	readout.add_theme_constant_override("outline_size", 5)
+	var idle_style := hud_box(Color(0.075, 0.11, 0.11, 0.74), Color(0.8, 0.88, 0.84, 0.28), 11)
+	var pressed_style := hud_box(Color(0.20, 0.36, 0.30, 0.94), Color(0.78, 0.94, 0.85, 0.84), 11)
 	for key in ["Left", "Right", "Brake", "Drive"]:
 		var b := Button.new()
 		root.add_child(b)
 		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		b.text = key
+		b.tooltip_text = key
+		b.toggle_mode = true
+		b.focus_mode = Control.FOCUS_NONE
+		b.icon = hud_icon(key)
+		if b.icon == null:
+			b.text = key
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.add_theme_stylebox_override("normal", idle_style)
+		b.add_theme_stylebox_override("pressed", pressed_style)
 		var right_side: bool = key in ["Brake", "Drive"]
 		b.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT if right_side else Control.PRESET_BOTTOM_LEFT)
 		var x := {"Left":16,"Right":114,"Brake":-212,"Drive":-114}
@@ -261,29 +370,50 @@ func build_controls() -> void:
 		b.offset_top = -78
 		b.offset_bottom = -16
 		touch_zones[key] = b
-	root.add_child(credits)
-	credits.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	credits.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	credits.offset_left = -290
-	credits.offset_right = -14
-	credits.offset_top = 12
-	credits.text = "Greenvale B01   •   500 m"
-	credits.add_theme_constant_override("outline_size", 4)
-	var info := Button.new()
-	root.add_child(info)
-	info.text = "Credits"
-	info.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	info.offset_left = -90
-	info.offset_right = -14
-	info.offset_top = 42
-	info.offset_bottom = 86
-	var dialog := AcceptDialog.new()
-	root.add_child(dialog)
-	dialog.title = "Greenvale credits"
-	dialog.dialog_text = "Electric sedan — Innerscene (CC0)\nFarm fence and broadleaf — Quaternius (CC0)\nRoad, ground, timber and field grass — Poly Haven (CC0)\nTree low-poly — Ricardo Sanchez (CC BY 4.0)\nsketchfab.com/380660711785\ncreativecommons.org/licenses/by/4.0/"
-	info.pressed.connect(func(): fingers.clear(); dialog.popup_centered())
+	root.add_child(route_progress)
+	route_progress.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	route_progress.offset_left = -72
+	route_progress.offset_right = 72
+	route_progress.offset_top = 18
+	route_progress.offset_bottom = 24
+	route_progress.max_value = LENGTH
+	route_progress.show_percentage = false
+	route_progress.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	route_progress.add_theme_stylebox_override("background", hud_box(Color(0.075, 0.11, 0.11, 0.65), Color(0.8, 0.88, 0.84, 0.22), 4))
+	route_progress.add_theme_stylebox_override("fill", hud_box(Color("#e5edcc"), Color("#e5edcc"), 4))
+	var title := Label.new()
+	root.add_child(title)
+	title.text = "Greenvale B01"
+	title.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	title.offset_left = -200
+	title.offset_right = -14
+	title.offset_top = 12
+	title.add_theme_constant_override("outline_size", 4)
+	var pause := Button.new()
+	root.add_child(pause)
+	pause.icon = hud_icon("Pause")
+	pause.tooltip_text = "Pause"
+	if pause.icon == null:
+		pause.text = "II"
+	pause.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pause.focus_mode = Control.FOCUS_NONE
+	pause.add_theme_stylebox_override("normal", idle_style)
+	pause.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	pause.offset_left = -66
+	pause.offset_right = -14
+	pause.offset_top = 42
+	pause.offset_bottom = 86
+	pause.pressed.connect(func(): set_drive_paused(true))
+	build_pause(root)
 
 func _input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel") and not event.is_echo():
+		set_drive_paused(not drive_paused)
+		get_viewport().set_input_as_handled()
+		return
+	if drive_paused:
+		return
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			assign_touch(event.index, event.position)
@@ -296,6 +426,7 @@ func _input(event: InputEvent) -> void:
 			assign_touch(-1, event.position)
 		else:
 			fingers.erase(-1)
+	refresh_touch_states()
 
 func assign_touch(index: int, pos: Vector2) -> void:
 	fingers.erase(index)
@@ -309,8 +440,11 @@ func assign_touch(index: int, pos: Vector2) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		fingers.clear()
+		refresh_touch_states()
 
 func _physics_process(dt: float) -> void:
+	if drive_paused:
+		return
 	var gas := fingers.values().has("Drive") or Input.is_action_pressed("ui_up")
 	var brake := fingers.values().has("Brake") or Input.is_action_pressed("ui_down")
 	var steer := Input.get_axis("ui_left", "ui_right") + float(fingers.values().has("Right")) - float(fingers.values().has("Left"))
@@ -354,7 +488,8 @@ func update_pose(dt: float) -> void:
 	var eye := car.position - tangent(distance_m) * 6.3 + Vector3.UP * 3.0
 	camera.position = camera.position.lerp(eye, minf(1, dt * 7))
 	camera.look_at(car.position + tangent(distance_m) * 4.7 + Vector3.UP * 0.8)
-	readout.text = "Greenvale arrival   •   Drive to restart" if finished else "%d km/h   ·   %d / 500 m" % [roundi(speed * 3.6), int(distance_m)]
+	readout.text = "Arrived · Drive to restart" if finished else "%d km/h   ·   %d m" % [roundi(speed * 3.6), int(distance_m)]
+	route_progress.value = distance_m
 
 func reset_drive() -> void:
 	distance_m = 0
