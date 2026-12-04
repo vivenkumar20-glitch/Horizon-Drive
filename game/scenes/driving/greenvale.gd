@@ -40,6 +40,7 @@ var last_shadow_station := -1000.0
 var full_quality_test := false
 var prior_tree_layout_test := false
 var prior_field_detail_test := false
+var prior_horizon_test := false
 var smooth_graphics := false
 var graphics_button: Button
 var pause_layer: Control
@@ -50,6 +51,7 @@ func _ready() -> void:
 	full_quality_test = "--rail-perf-baseline" in OS.get_cmdline_user_args()
 	prior_tree_layout_test = "--tree-layout-baseline" in OS.get_cmdline_user_args()
 	prior_field_detail_test = "--field-detail-baseline" in OS.get_cmdline_user_args()
+	prior_horizon_test = "--horizon-baseline" in OS.get_cmdline_user_args()
 	if OS.has_feature("web"):
 		var preferences := ConfigFile.new()
 		if preferences.load("user://graphics.cfg") == OK:
@@ -70,6 +72,8 @@ func _ready() -> void:
 	build_controls()
 	if "--field-detail-perf" in OS.get_cmdline_user_args():
 		distance_m = 62.0
+	elif "--horizon-perf" in OS.get_cmdline_user_args():
+		distance_m = 465.0
 	update_rail_shadow_budget()
 	update_pose(1.0)
 	if OS.has_feature("web") and not full_quality_test:
@@ -78,6 +82,8 @@ func _ready() -> void:
 	print("HD_DRIVE_READY")
 	if "--field-detail-perf" in OS.get_cmdline_user_args():
 		print("HD_FIELD_PERF %.2f" % get_viewport().scaling_3d_scale)
+	elif "--horizon-perf" in OS.get_cmdline_user_args():
+		print("HD_HORIZON_PERF %.2f" % get_viewport().scaling_3d_scale)
 	if "--verify" in OS.get_cmdline_user_args():
 		verify_drive()
 
@@ -296,6 +302,45 @@ func build_world() -> void:
 	if not prior_field_detail_test:
 		build_slope_vegetation()
 	build_guardrails()
+	if not prior_horizon_test:
+		build_distant_landscape()
+
+func build_distant_landscape() -> void:
+	# A low-detail extension of the existing terrain, outside the drive.
+	# Two continuous ridge ribbons use the scene fog and no extra textures,
+	# trees, colliders or shadows. The first skirt starts below the near road.
+	var ridge_material := StandardMaterial3D.new()
+	ridge_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ridge_material.vertex_color_use_as_albedo = true
+	ridge_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	surface.set_material(ridge_material)
+	for layer in range(2):
+		for i in range(88):
+			var x := -1100.0 + float(i) * 25.0
+			for band in range(2):
+				for p: Vector2 in [Vector2(x, band), Vector2(x + 25.0, band),
+						Vector2(x, band + 1), Vector2(x, band + 1),
+						Vector2(x + 25.0, band), Vector2(x + 25.0, band + 1)]:
+					var row := int(p.y)
+					var a := p.x
+					var near := layer == 0
+					var front := (-543.0 if near else -905.0) + minf(absf(a) * 0.32, 240.0)
+					var height := 37.0 + 13.0 * sin(a * 0.010 + 0.6) + 12.0 * cos(a * 0.0043 - 0.8)
+					if not near:
+						height = 108.0 + 22.0 * sin(a * 0.0071 - 1.4) + 17.0 * cos(a * 0.013 + 0.9)
+					var curve := 12.0 * sin(a * 0.0051 + float(layer))
+					var depth := (195.0 if near else 290.0) + curve
+					var y := height if row == 1 else -8.0
+					var bottom := Color("#748a7c") if near else Color("#93a6af")
+					var top := Color("#859883") if near else Color("#a4b6c0")
+					surface.set_color(top if row == 1 else bottom)
+					surface.add_vertex(Vector3(a, y, front - float(row) * depth))
+	var hills := MeshInstance3D.new()
+	hills.mesh = surface.commit()
+	hills.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(hills)
 
 func countryside_grove(d: float, offset: float) -> Vector2:
 	# Along-road station and signed distance into each field. Offset the
