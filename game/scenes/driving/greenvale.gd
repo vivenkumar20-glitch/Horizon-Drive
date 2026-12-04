@@ -33,11 +33,21 @@ var verified_steering := false
 var verified_braking := false
 var route_progress := ProgressBar.new()
 var drive_paused := false
+var rail_shadow_batches: Array[MultiMeshInstance3D] = []
+var rail_shadow_spans: Array[Vector2] = []
+var last_shadow_station := -1000.0
+var full_quality_test := false
 var pause_layer: Control
 var pause_panel: Panel
 var credit_panel: Panel
 
 func _ready() -> void:
+	if OS.has_feature("web"):
+		# Fixed A/B testing flag; no arbitrary query text is executed.
+		full_quality_test = JavaScriptBridge.eval("new URLSearchParams(location.search).get('render') === 'baseline'") == true
+		if not full_quality_test:
+			get_viewport().size_changed.connect(apply_web_render_scale)
+			apply_web_render_scale()
 	build_route()
 	build_world()
 	add_child(car)
@@ -52,10 +62,31 @@ func _ready() -> void:
 	camera.fov = 64
 	camera.current = true
 	build_controls()
+	update_rail_shadow_budget()
 	update_pose(1.0)
 	print("HD_DRIVE_READY")
 	if "--verify" in OS.get_cmdline_user_args():
 		verify_drive()
+
+func apply_web_render_scale() -> void:
+	var pixels := Vector2(get_window().size)
+	if pixels.x <= 0.0 or pixels.y <= 0.0:
+		return
+	# Scale only the 3D render buffer, not the HUD or touch targets.
+	get_viewport().scaling_3d_scale = clampf(minf(960.0 / pixels.x, 540.0 / pixels.y), 0.72, 1.0)
+
+func update_rail_shadow_budget() -> void:
+	if full_quality_test or absf(distance_m - last_shadow_station) < 5.0:
+		return
+	last_shadow_station = distance_m
+	for i in range(rail_shadow_batches.size()):
+		var span := rail_shadow_spans[i]
+		var gap := maxf(span.x - distance_m, distance_m - span.y)
+		var batch := rail_shadow_batches[i]
+		var limit := 30.0 if batch.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF else 38.0
+		var mode := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if gap <= limit else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if batch.cast_shadow != mode:
+			batch.cast_shadow = mode
 
 func build_route() -> void:
 	road.bake_interval = 1.0
@@ -249,7 +280,8 @@ func build_guardrails() -> void:
 				sections.append(Transform3D(basis, a))
 				# Bounds are local to a stretch, not centered on the whole road.
 				if sections.size() >= RAIL_SECTIONS_PER_BATCH or index == count - 1:
-					add_rail_batch(RAIL_SECTION, sections)
+					var first := front - float(sections.size()) * step
+					add_rail_batch(RAIL_SECTION, sections, Vector2(first, front))
 					sections.clear()
 			for end_station: float in [span.x, span.y]:
 				var x := tangent(end_station) * direction
@@ -258,9 +290,9 @@ func build_guardrails() -> void:
 				var flip := -1.0 if (end_station == span.y) == (direction > 0.0) else 1.0
 				var pose := Transform3D(Basis(x * flip, y, z),
 					position_on_route(end_station, side * RAIL_OFFSET))
-				add_rail_batch(RAIL_TERMINAL, [pose])
+				add_rail_batch(RAIL_TERMINAL, [pose], Vector2(end_station - 4.0, end_station + 4.0))
 
-func add_rail_batch(scene: PackedScene, placements: Array[Transform3D]) -> void:
+func add_rail_batch(scene: PackedScene, placements: Array[Transform3D], stations: Vector2) -> void:
 	# Preserve the authored child transform (the source model is quantized).
 	var source := scene.instantiate() as Node3D
 	var imported := source.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
@@ -274,6 +306,8 @@ func add_rail_batch(scene: PackedScene, placements: Array[Transform3D]) -> void:
 	instance.multimesh = batch
 	instance.visibility_range_end = 132.0
 	add_child(instance)
+	rail_shadow_batches.append(instance)
+	rail_shadow_spans.append(stations)
 	source.free()
 
 func constrain_rail_contact(previous_station: float, next_station: float, planned: float) -> float:
@@ -595,12 +629,14 @@ func _physics_process(dt: float) -> void:
 	if gas and distance_m > 1.0 and not verified_motion:
 		verified_motion = true
 		print("HD_MOVING")
+		print("HD_RENDER_PROFILE %s %.2f" % ["baseline" if full_quality_test else "optimized", get_viewport().scaling_3d_scale])
 	if absf(steering) > 0.1 and speed > 1.0 and not verified_steering:
 		verified_steering = true
 		print("HD_STEERING")
 	if brake and verified_motion and speed == 0 and not verified_braking:
 		verified_braking = true
 		print("HD_STOPPED")
+	update_rail_shadow_budget()
 	update_pose(dt)
 
 func advance(dt: float, gas: bool, brake: bool, steer: float) -> void:
@@ -653,6 +689,8 @@ func reset_drive() -> void:
 	verified_motion = false
 	verified_steering = false
 	verified_braking = false
+	last_shadow_station = -1000.0
+	update_rail_shadow_budget()
 	update_pose(1.0)  # Reset the existing chase camera along with the car.
 	print("HD_RESTARTED")
 
