@@ -37,7 +37,7 @@ var rail_shadow_batches: Array[MultiMeshInstance3D] = []
 var rail_shadow_spans: Array[Vector2] = []
 var last_shadow_station := -1000.0
 var full_quality_test := false
-var clear_sky_only_test := false
+var prior_tree_layout_test := false
 var smooth_graphics := false
 var graphics_button: Button
 var pause_layer: Control
@@ -46,7 +46,7 @@ var credit_panel: Panel
 
 func _ready() -> void:
 	full_quality_test = "--rail-perf-baseline" in OS.get_cmdline_user_args()
-	clear_sky_only_test = "--sky-clear-baseline" in OS.get_cmdline_user_args()
+	prior_tree_layout_test = "--tree-layout-baseline" in OS.get_cmdline_user_args()
 	if OS.has_feature("web"):
 		var preferences := ConfigFile.new()
 		if preferences.load("user://graphics.cfg") == OK:
@@ -206,9 +206,8 @@ func build_world() -> void:
 	sky_material.ground_bottom_color = Color("#b7c8cc")
 	sky_material.ground_curve = 0.30
 	# A static premade cloud layer uses the existing sky material, fog, and sun.
-	if not clear_sky_only_test:
-		sky_material.sky_cover = preload("res://assets/landmarks/greenvale-clouds.webp")
-		sky_material.sky_cover_modulate = Color(1.0, 1.0, 1.0, 0.68)
+	sky_material.sky_cover = preload("res://assets/landmarks/greenvale-clouds.webp")
+	sky_material.sky_cover_modulate = Color(1.0, 1.0, 1.0, 0.68)
 	sky.sky_material = sky_material
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -233,6 +232,7 @@ func build_world() -> void:
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	add_child(sun)
 	var tree_chunks: Dictionary = {}
+	var grove_sizes: Dictionary = {}
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2042
 	for i in range(72):
@@ -248,6 +248,14 @@ func build_world() -> void:
 			else:
 				d = (144.0 if d < 170.0 else 211.0) + along_group
 				offset = 16.0 + depth
+		elif not prior_tree_layout_test and i % 5 != 0 and not i in BROADLEAF_PLACEMENTS:
+			var grove := countryside_grove(d, offset)
+			var slot: int = grove_sizes.get(grove, 0)
+			grove_sizes[grove] = slot + 1
+			var phase := float(slot) * 2.39996323
+			var radius := sqrt(float(slot))
+			d = grove.x + cos(phase) * radius * 5.6
+			offset = grove.y + sin(phase) * radius * 3.6
 		var foot := position_on_route(d, offset)
 		var angle := rng.randf_range(-PI, PI)
 		var height := rng.randf_range(5, 10)
@@ -271,6 +279,17 @@ func build_world() -> void:
 	build_field_entrance()
 	build_roadside_grass()
 	build_guardrails()
+
+func countryside_grove(d: float, offset: float) -> Vector2:
+	# Along-road station and signed distance into each field. Offset the
+	# two sides so open fields alternate with wooded stretches.
+	if d < 90.0:
+		return Vector2(53.0, -17.0) if offset < 0.0 else Vector2(78.0, 39.0)
+	if d < 315.0:
+		return Vector2(242.0, -37.0) if offset < 0.0 else Vector2(276.0, 18.0)
+	if d < 438.0:
+		return Vector2(365.0, -19.0) if offset < 0.0 else Vector2(401.0, 35.0)
+	return Vector2(501.0, -37.0) if offset < 0.0 else Vector2(480.0, 20.0)
 
 func batch_roadside_trees(chunks: Dictionary) -> void:
 	var sample := Node3D.new()
@@ -691,7 +710,7 @@ func _physics_process(dt: float) -> void:
 	if gas and distance_m > 1.0 and not verified_motion:
 		verified_motion = true
 		print("HD_MOVING")
-		print("HD_RENDER_PROFILE %s %.2f" % ["baseline" if full_quality_test or clear_sky_only_test else "optimized", get_viewport().scaling_3d_scale])
+		print("HD_RENDER_PROFILE %s %.2f" % ["baseline" if full_quality_test or prior_tree_layout_test else "optimized", get_viewport().scaling_3d_scale])
 	if absf(steering) > 0.1 and speed > 1.0 and not verified_steering:
 		verified_steering = true
 		print("HD_STEERING")
