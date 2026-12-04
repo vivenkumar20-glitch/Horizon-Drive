@@ -42,6 +42,7 @@ var full_quality_test := false
 var prior_tree_layout_test := false
 var prior_field_detail_test := false
 var prior_horizon_test := false
+var prior_draw_distance_test := false
 var smooth_graphics := false
 var graphics_button: Button
 var pause_layer: Control
@@ -53,6 +54,7 @@ func _ready() -> void:
 	prior_tree_layout_test = "--tree-layout-baseline" in OS.get_cmdline_user_args()
 	prior_field_detail_test = "--field-detail-baseline" in OS.get_cmdline_user_args()
 	prior_horizon_test = "--horizon-baseline" in OS.get_cmdline_user_args()
+	prior_draw_distance_test = "--draw-distance-baseline" in OS.get_cmdline_user_args()
 	if OS.has_feature("web"):
 		var preferences := ConfigFile.new()
 		if preferences.load("user://graphics.cfg") == OK:
@@ -75,6 +77,8 @@ func _ready() -> void:
 		distance_m = 62.0
 	elif "--horizon-perf" in OS.get_cmdline_user_args():
 		distance_m = 465.0
+	elif "--draw-distance-perf" in OS.get_cmdline_user_args():
+		distance_m = 62.0
 	update_rail_shadow_budget()
 	update_pose(1.0)
 	if OS.has_feature("web") and not full_quality_test:
@@ -85,6 +89,8 @@ func _ready() -> void:
 		print("HD_FIELD_PERF %.2f" % get_viewport().scaling_3d_scale)
 	elif "--horizon-perf" in OS.get_cmdline_user_args():
 		print("HD_HORIZON_PERF %.2f" % get_viewport().scaling_3d_scale)
+	elif "--draw-distance-perf" in OS.get_cmdline_user_args():
+		print("HD_DRAW_PERF %.2f" % get_viewport().scaling_3d_scale)
 	if "--verify" in OS.get_cmdline_user_args():
 		verify_drive()
 
@@ -302,7 +308,8 @@ func build_world() -> void:
 	build_roadside_grass()
 	if not prior_field_detail_test:
 		build_slope_vegetation()
-	scenery_distance.install(self)
+	if not prior_draw_distance_test:
+		scenery_distance.install(self)
 	build_guardrails()
 	if not prior_horizon_test:
 		build_distant_landscape()
@@ -429,8 +436,9 @@ func build_guardrails() -> void:
 				# silhouette is two triangles; posts, terminals and contact stay original.
 				for uv: Vector2 in [Vector2(0,-1), Vector2(1,-1), Vector2(0,1),
 						Vector2(0,1), Vector2(1,-1), Vector2(1,1)]:
-					horizon_beam.set_uv(Vector2(uv.y * 0.155, 0.0))
-					horizon_beam.add_vertex(a.lerp(b, uv.x) + y * 0.595 - z * 0.05)
+					if not prior_draw_distance_test:
+						horizon_beam.set_uv(Vector2(uv.y * 0.155, 0.0))
+						horizon_beam.add_vertex(a.lerp(b, uv.x) + y * 0.595 - z * 0.05)
 				# Bounds are local to a stretch, not centered on the whole road.
 				if sections.size() >= RAIL_SECTIONS_PER_BATCH or index == count - 1:
 					var first := front - float(sections.size()) * step
@@ -445,10 +453,11 @@ func build_guardrails() -> void:
 					position_on_route(end_station, side * RAIL_OFFSET))
 				add_rail_batch(RAIL_TERMINAL, [pose], Vector2(end_station - 4.0, end_station + 4.0))
 
-	var horizon := MeshInstance3D.new()
-	horizon.mesh = horizon_beam.commit()
-	horizon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(horizon)
+	if not prior_draw_distance_test:
+		var horizon := MeshInstance3D.new()
+		horizon.mesh = horizon_beam.commit()
+		horizon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(horizon)
 
 func add_rail_batch(scene: PackedScene, placements: Array[Transform3D], stations: Vector2) -> void:
 	# Preserve the authored child transform (the source model is quantized).
@@ -547,16 +556,23 @@ func add_ground_cover_batch(model: MeshInstance3D, poses: Array[Transform3D], cu
 		batch.set_instance_transform(i, poses[i] * model.transform)
 	var group := MultiMeshInstance3D.new()
 	group.multimesh = batch
-	scenery_distance.register(group, poses, model.transform, cutoff)
+	if prior_draw_distance_test:
+		group.visibility_range_end = cutoff
+	else:
+		scenery_distance.register(group, poses, model.transform, cutoff)
 	if not shadows:
 		group.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(group)
 
 func collect_grass_distance(poses: Array[Transform3D], cutoff: float) -> void:
+	if prior_draw_distance_test:
+		return
 	var box := AABB(Vector3(-0.594, -0.038, -0.590), Vector3(1.214, 0.759, 1.212))
 	scenery_distance.collect(preload("res://assets/landmarks/meadow-distance.png"), poses, box, cutoff, 100.0)
 
 func collect_hazel_distance(poses: Array[Transform3D], cutoff: float) -> void:
+	if prior_draw_distance_test:
+		return
 	var box := AABB(Vector3(-3.839, -0.040, -3.042), Vector3(6.859, 4.412, 6.855))
 	scenery_distance.collect(preload("res://assets/landmarks/hazel-distance.png"), poses, box, cutoff, 220.0)
 
@@ -655,8 +671,8 @@ func build_field_entrance() -> void:
 			var foot := position_on_route(lerpf(endpoints.x, endpoints.z, t), lerpf(endpoints.y, endpoints.w, t) - rng.randf_range(0.2, 0.75))
 			var size := rng.randf_range(1.1, 1.7)
 			grass.append(Transform3D(Basis(Vector3.UP, rng.randf_range(-PI, PI)).scaled(Vector3.ONE * size), foot))
-	add_field_batch(preload("res://assets/landmarks/farm-fence.glb"), panels, 0.0, "FullPanel")
-	add_field_batch(preload("res://assets/landmarks/farm-fence.glb"), continuations, 0.0, "Continuation")
+	add_field_batch(preload("res://assets/landmarks/farm-fence.glb"), panels, 145.0 if prior_draw_distance_test else 0.0, "FullPanel")
+	add_field_batch(preload("res://assets/landmarks/farm-fence.glb"), continuations, 145.0 if prior_draw_distance_test else 0.0, "Continuation")
 	add_field_batch(preload("res://assets/landmarks/field-grass.glb"), grass, 55.0, "*", false)
 
 func hud_icon(kind: String) -> Texture2D:
@@ -924,7 +940,8 @@ func update_pose(dt: float) -> void:
 	var eye := car.position - tangent(distance_m) * 6.3 + Vector3.UP * 3.0
 	camera.position = camera.position.lerp(eye, minf(1, dt * 7))
 	camera.look_at(car.position + tangent(distance_m) * 4.7 + Vector3.UP * 0.8)
-	scenery_distance.update(camera.position)
+	if not prior_draw_distance_test:
+		scenery_distance.update(camera.position)
 	readout.text = "Arrived · Drive to restart" if finished else "%d km/h   ·   %d m" % [roundi(speed * 3.6), int(distance_m)]
 	route_progress.value = distance_m
 
