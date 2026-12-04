@@ -9,6 +9,7 @@ const RAIL_CENTER_LIMIT := 3.60
 const RAIL_SECTION := preload("res://assets/landmarks/guardrail-section.glb")
 const RAIL_TERMINAL := preload("res://assets/landmarks/guardrail-end.glb")
 const SEDAN := preload("res://assets/vehicles/sedan.glb")
+const CARRERA := preload("res://assets/vehicles/carrera4s-drive.glb")
 const TREE := preload("res://assets/vegetation/tree/scene.gltf")
 const BROADLEAF := preload("res://assets/vegetation/broadleaf.glb")
 const ASPHALT := preload("res://assets/textures/asphalt.jpg")
@@ -20,6 +21,8 @@ var speed := 0.0
 var lateral := 1.7
 var steering := 0.0
 var wheels: Array[Node3D] = []
+var wheel_radius := 0.337
+var sedan_baseline := false
 var car := Node3D.new()
 var rear_detail := preload("res://scenes/driving/sedan_details.gd").new()
 var camera := Camera3D.new()
@@ -57,6 +60,7 @@ func _ready() -> void:
 	prior_horizon_test = "--horizon-baseline" in OS.get_cmdline_user_args()
 	prior_draw_distance_test = "--draw-distance-baseline" in OS.get_cmdline_user_args()
 	prior_asphalt_test = "--asphalt-baseline" in OS.get_cmdline_user_args()
+	sedan_baseline = "--vehicle-baseline" in OS.get_cmdline_user_args()
 	if OS.has_feature("web"):
 		var preferences := ConfigFile.new()
 		if preferences.load("user://graphics.cfg") == OK:
@@ -64,11 +68,12 @@ func _ready() -> void:
 	build_route()
 	build_world()
 	add_child(car)
-	var sedan := SEDAN.instantiate() as Node3D
+	wheel_radius = 0.355 if sedan_baseline else 0.337
+	var sedan := (SEDAN if sedan_baseline else CARRERA).instantiate() as Node3D
 	car.add_child(sedan)
 	# The camera target sits 6 cm above the surface. Keep tire contact at road height.
 	sedan.position.y = -0.06
-	rear_detail.attach(sedan)
+	rear_detail.attach(sedan, not sedan_baseline)
 	for wheel in car.find_children("wheel-*", "Node3D", true, false):
 		wheels.append(wheel)
 	add_child(camera)
@@ -79,7 +84,7 @@ func _ready() -> void:
 		distance_m = 62.0
 	elif "--horizon-perf" in OS.get_cmdline_user_args():
 		distance_m = 465.0
-	elif "--draw-distance-perf" in OS.get_cmdline_user_args() or "--asphalt-perf" in OS.get_cmdline_user_args():
+	elif "--draw-distance-perf" in OS.get_cmdline_user_args() or "--asphalt-perf" in OS.get_cmdline_user_args() or "--vehicle-perf" in OS.get_cmdline_user_args():
 		distance_m = 62.0
 	update_rail_shadow_budget()
 	update_pose(1.0)
@@ -95,6 +100,8 @@ func _ready() -> void:
 		print("HD_DRAW_PERF %.2f" % get_viewport().scaling_3d_scale)
 	elif "--asphalt-perf" in OS.get_cmdline_user_args():
 		print("HD_ASPHALT_PERF %.2f" % get_viewport().scaling_3d_scale)
+	elif "--vehicle-perf" in OS.get_cmdline_user_args():
+		print("HD_VEHICLE_PERF %.2f" % get_viewport().scaling_3d_scale)
 	if "--verify" in OS.get_cmdline_user_args():
 		verify_drive()
 
@@ -773,7 +780,7 @@ func build_pause(root: Control) -> void:
 	)
 	var labels := Label.new()
 	credit_panel.add_child(labels)
-	labels.text = "Greenvale credits\n\nSedan: Innerscene (CC0)\nFence and broadleaf: Quaternius (CC0)\nRoad, ground, timber, grass: Poly Haven (CC0)\nRoadside tree: Ricardo Sanchez (CC BY 4.0)\nsketchfab.com/380660711785\nSteel rails, meadow, hazel and sky: tevy (CC0)"
+	labels.text = "Greenvale credits\n\nCarrera 4S: Lionsharp Studios\nLOD1: webtrackerxy\nAdapted for Horizon Drive • CC BY-SA 4.0\nSedan: Innerscene (CC0)\nFence and broadleaf: Quaternius (CC0)\nRoad, ground, timber, grass: Poly Haven (CC0)\nRoadside tree: Ricardo Sanchez (CC BY 4.0)\nsketchfab.com/380660711785\nSteel rails, meadow, hazel and sky: tevy (CC0)"
 	labels.position = Vector2(15, 16)
 	labels.add_theme_font_size_override("font_size", 14)
 	var back := menu_button(credit_panel, "Back", 194)
@@ -946,7 +953,7 @@ func update_pose(dt: float) -> void:
 	var heading := tangent(distance_m).rotated(Vector3.UP, -steering)
 	car.look_at(car.position + heading, Vector3.UP)
 	for wheel in wheels:
-		wheel.rotate_object_local(Vector3.RIGHT, -speed * dt / 0.355)
+		wheel.rotate_object_local(Vector3.RIGHT, -speed * dt / wheel_radius)
 	var eye := car.position - tangent(distance_m) * 6.3 + Vector3.UP * 3.0
 	camera.position = camera.position.lerp(eye, minf(1, dt * 7))
 	camera.look_at(car.position + tangent(distance_m) * 4.7 + Vector3.UP * 0.8)
@@ -1012,6 +1019,19 @@ func verify_rail_contact() -> bool:
 	return true
 
 func verify_drive() -> void:
+	if not sedan_baseline and (wheels.size() != 4 or rear_detail.carrera_lens == null):
+		push_error("Carrera wheel or brake-lens mounting failed")
+		get_tree().quit(1)
+		return
+	if not sedan_baseline:
+		rear_detail.set_braking(true)
+		var on := rear_detail.carrera_lens.emission_enabled
+		rear_detail.set_braking(false)
+		if not on or rear_detail.carrera_lens.emission_enabled:
+			push_error("Carrera brake light did not switch cleanly")
+			get_tree().quit(1)
+			return
+		print("HD_CARRERA_WHEELS_AND_BRAKES_OK")
 	if not verify_rail_contact():
 		push_error("Greenvale guardrail collision verification failed")
 		get_tree().quit(1)

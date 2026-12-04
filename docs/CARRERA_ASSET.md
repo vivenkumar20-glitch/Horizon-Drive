@@ -1,0 +1,7 @@
+# Carrera 4S asset attribution
+
+**(FREE) Porsche 911 Carrera 4S** by **Lionsharp Studios** ([original model](https://sketchfab.com/3d-models/free-porsche-911-carrera-4s-d01b254483794de3819786d93e0e1ebf)). The imported level of detail is [the 33,052-triangle derivative by webtrackerxy](https://raw.githubusercontent.com/webtrackerxy/3d-city-million-cars/310e9ec6e8f71cabd04e45eb8761a097f26acb60/assets/generated/porsche/car_lod1.glb). The original listing specifies [Creative Commons Attribution–ShareAlike 4.0](https://creativecommons.org/licenses/by-sa/4.0/); that is the license carried forward for the adapted GLB and all asset modifications. This is an independent game test and is not sponsored, endorsed, or licensed by Porsche. The Creative Commons license does not cover Porsche marks.
+
+Modifications: split the existing tire and rim surfaces into four independently rotating wheel objects, straighten the source's posed front wheels, isolate existing rear lamps so braking can animate them, and realign the vehicle for Godot. No changes to the source silhouette or triangle count. The game plate and light animation are project code, not part of the source model.
+
+Rebuild: download the pinned derivative linked above and run `python tools/assethub/prepare_carrera.py car_lod1.glb game/assets/vehicles/carrera4s-drive.glb` (requires NumPy). The script verifies the exact input digest before converting.

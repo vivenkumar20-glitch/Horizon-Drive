@@ -98,13 +98,13 @@ try:
                 html = response.text()
                 needle = '"args":[]'
                 assert html.count(needle) == 1
-                args = ["--", "--asphalt-perf"]
+                args = ["--", "--vehicle-perf"]
                 if profile == "baseline":
-                    args.append("--asphalt-baseline")
+                    args.append("--vehicle-baseline")
                 html = html.replace(needle, '"args":' + json.dumps(args))
                 route.fulfill(response=response, body=html)
             probe.route(url, inject_profile)
-            with probe.expect_console_message(predicate=lambda m: m.text.startswith("HD_ASPHALT_PERF "), timeout=60000) as signal:
+            with probe.expect_console_message(predicate=lambda m: m.text.startswith("HD_VEHICLE_PERF "), timeout=60000) as signal:
                 probe.goto(url)
             scale = float(signal.value.text.rsplit(" ", 1)[1])
             # Slow software rendering can take several hundred ms per frame.
@@ -124,7 +124,7 @@ try:
         perf = {profile: render_probe(profile) for profile in ("baseline", "optimized")}
         assert perf["baseline"]["scale"] == 1.0 and perf["optimized"]["scale"] == 1.0, perf
         (root / "build/greenvale-frame-pacing.json").write_text(json.dumps(perf, indent=2) + "\n")
-        print("Greenvale prior pavement vs worn asphalt, full-resolution SwiftShader frame timings (not a real-phone benchmark)", perf)
+        print("Greenvale stock sedan vs adapted Carrera, full-resolution SwiftShader frame timings (not a real-phone benchmark)", perf)
         browser.close()
 finally:
     server.shutdown()
