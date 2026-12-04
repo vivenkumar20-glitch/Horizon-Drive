@@ -128,23 +128,30 @@ func build_world() -> void:
 	env.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
 	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color("#5389b8")
-	sky_material.sky_horizon_color = Color("#dae3d7")
+	sky_material.sky_top_color = Color("#5287bc")
+	sky_material.sky_horizon_color = Color("#d4e0e6")
+	sky_material.sky_curve = 0.20
+	# Match both halves at the horizon so clear skies do not expose a grey seam.
+	sky_material.ground_horizon_color = sky_material.sky_horizon_color
+	sky_material.ground_bottom_color = Color("#b7c8cc")
+	sky_material.ground_curve = 0.30
 	sky.sky_material = sky_material
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("#d8e7ec")
-	env.ambient_light_energy = 0.52
+	env.ambient_light_energy = 0.39
 	env.fog_enabled = true
-	env.fog_density = 0.0015
-	env.fog_light_color = Color("#c3d4cd")
+	env.fog_density = 0.0016
+	# Preserve a visible sky gradient while retaining distance haze on the hills.
+	env.fog_sky_affect = 0.28
+	env.fog_light_color = Color("#c8d7df")
 	var world := WorldEnvironment.new()
 	world.environment = env
 	add_child(world)
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-42, -29, 0)
-	sun.light_color = Color("#fff0d6")
-	sun.light_energy = 0.85
+	sun.rotation_degrees = Vector3(-28, -48, 0)
+	sun.light_color = Color("#fff0d1")
+	sun.light_energy = 1.02
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 45
 	add_child(sun)
