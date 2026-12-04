@@ -39,7 +39,8 @@ func initialize(curve: Curve3D, length: float, gate: Vector3) -> void:
 
 func set_pose(station: float, lateral: float, steer: float, position: Vector3, forward: Vector3, force := false) -> void:
 	# Scroll smoothly in motion but avoid viewport redraws while parked.
-	if not force and absf(station - last_station) < 0.65 and absf(lateral - last_lateral) < 0.21 and absf(steer - last_steer) < 0.045:
+	var just_arrived := station >= painter.route_length and last_station < painter.route_length
+	if not force and not just_arrived and absf(station - last_station) < 0.65 and absf(lateral - last_lateral) < 0.21 and absf(steer - last_steer) < 0.045:
 		return
 	last_station = station
 	last_lateral = lateral
