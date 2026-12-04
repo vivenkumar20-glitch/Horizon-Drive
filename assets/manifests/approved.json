@@ -330,5 +330,27 @@
         "bytes": 421259
       }
     ]
+  },
+  {
+    "id": "greenvale-carrera4s",
+    "author": "Lionsharp Studios; LOD1 by webtrackerxy",
+    "source": "https://sketchfab.com/3d-models/free-porsche-911-carrera-4s-d01b254483794de3819786d93e0e1ebf",
+    "license": "CC-BY-SA-4.0",
+    "conversion": "Kept the 33,052-triangle LOD1; split and straightened imported wheel geometry, separated existing lamp geometry, and aligned the model to the drive scene. See docs/CARRERA_ASSET.md.",
+    "upstream": [
+      {
+        "url": "https://raw.githubusercontent.com/webtrackerxy/3d-city-million-cars/310e9ec6e8f71cabd04e45eb8761a097f26acb60/assets/generated/porsche/car_lod1.glb",
+        "sha256": "2e3b1376c304285b3de1c59277ede0af4942daf6773bb801b7ec8d5ed0babde3",
+        "bytes": 876072
+      }
+    ],
+    "files": [
+      {
+        "path": "game/assets/vehicles/carrera4s-drive.glb",
+        "url": "https://raw.githubusercontent.com/webtrackerxy/3d-city-million-cars/310e9ec6e8f71cabd04e45eb8761a097f26acb60/assets/generated/porsche/car_lod1.glb",
+        "sha256": "96bb37b0e256f6e507ab7d304baeaffdd3da59e02a359762058c61a34cf406df",
+        "bytes": 885652
+      }
+    ]
   }
 ]
