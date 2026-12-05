@@ -785,18 +785,28 @@ func build_bend_outcrop() -> void:
 	# One authored scan, not a line of enlarged boulders. Aim its exposed
 	# face toward the road and sink the cut edges into the existing bank.
 	var outcrop := preload("res://assets/landmarks/greenvale-rock-bank.glb").instantiate() as Node3D
-	var station := 101.8
+	var station := 104.4
 	var forward := tangent(station)
 	var side := forward.cross(Vector3.UP).normalized()
-	var basis := Basis(-forward, Vector3.UP, -side).rotated(Vector3.UP, -0.14)
-	var center := position_on_route(station, 11.1) - Vector3.UP * 0.74
-	outcrop.transform = Transform3D(basis * Basis.from_scale(Vector3(1.8, 0.83, 0.86)), center)
+	var basis := Basis(-forward, Vector3.UP, -side).rotated(Vector3.UP, 0.63)
+	var center := position_on_route(station, 10.5) - Vector3.UP * 0.84
+	outcrop.transform = Transform3D(basis * Basis.from_scale(Vector3(2.0, 0.76, 0.92)), center)
 	add_child(outcrop)
 	for node in outcrop.find_children("*", "GeometryInstance3D", true, false):
 		var geometry := node as GeometryInstance3D
 		geometry.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# It is outside the camera's line of sight beyond this range.
 		geometry.visibility_range_end = 120.0
+		if geometry is MeshInstance3D:
+			var scan := geometry as MeshInstance3D
+			var original := scan.get_active_material(0) as StandardMaterial3D
+			if original != null:
+				var finish := original.duplicate() as StandardMaterial3D
+				# Preserve the scan's fine detail without a bright tan patch.
+				finish.albedo_color *= Color(0.68, 0.73, 0.69)
+				finish.roughness = 0.93
+				finish.metallic = 0.0
+				scan.set_surface_override_material(0, finish)
 
 func valid_ground_cover(station: float, side: float) -> bool:
 	return station >= 0.0 and station <= LENGTH and not (side > 0.0 and station >= 144.0 and station <= 154.0)
