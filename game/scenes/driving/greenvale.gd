@@ -777,39 +777,26 @@ func build_roadside_grass() -> void:
 		collect_grass_distance(grass, 48.0)
 		add_ground_cover_batch(rock, rocks, 58.0, true)
 	if bend_bank:
-		build_bend_outcrop(rock)
+		build_bend_outcrop()
 	meadow_model.free()
 	rock_model.free()
 
-func build_bend_outcrop(rock: MeshInstance3D) -> void:
-	# Reuse only the opaque stone surface. Its companion grass cards would
-	# become metre-high blades if scaled with the exposed slabs.
-	var slab := MeshInstance3D.new()
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, rock.mesh.surface_get_arrays(0))
-	var stone := rock.mesh.surface_get_material(0).duplicate() as StandardMaterial3D
-	# The small verge pebble is pale in sunlight. Darken its albedo on
-	# the larger exposed faces while retaining the scanned surface detail.
-	stone.albedo_color *= Color(0.68, 0.73, 0.76)
-	mesh.surface_set_material(0, stone)
-	slab.mesh = mesh
-	slab.transform = rock.transform
-	var poses: Array[Transform3D] = []
-	# Station, lateral distance, along-bank length scale, yaw. Interlocking
-	# faces expose a ledge; the lower saddle between exposures stays grassy.
-	for ledge: Vector4 in [
-			Vector4(99.0, 12.4, 2.6, 0.42), Vector4(100.6, 12.0, 4.2, -0.18),
-			Vector4(102.3, 11.8, 3.1, 0.18), Vector4(104.0, 12.7, 2.2, 0.60),
-			Vector4(122.7, 12.1, 3.6, -0.35), Vector4(124.5, 12.7, 2.2, 0.42)]:
-		# Vary bedding and burial on each fracture, so the same boulder
-		# does not present a row of level front faces to the chase camera.
-		var fracture := sin(ledge.x * 1.35)
-		var bedding := Basis(Vector3.FORWARD, -0.26 + 0.18 * fracture) * Basis(Vector3.RIGHT, 0.24 * fracture)
-		var basis := bedding * Basis(Vector3.UP, ledge.w).scaled(Vector3(2.9, 1.3 + 0.43 * fracture, ledge.z))
-		var root := position_on_route(ledge.x, ledge.y) - Vector3.UP * (0.34 + 0.11 * cos(ledge.x))
-		poses.append(Transform3D(basis, root))
-	add_ground_cover_batch(slab, poses, 105.0, false)
-	slab.free()
+func build_bend_outcrop() -> void:
+	# One authored scan, not a line of enlarged boulders. Aim its exposed
+	# face toward the road and sink the cut edges into the existing bank.
+	var outcrop := preload("res://assets/landmarks/greenvale-rock-bank.glb").instantiate() as Node3D
+	var station := 101.8
+	var forward := tangent(station)
+	var side := forward.cross(Vector3.UP).normalized()
+	var basis := Basis(-forward, Vector3.UP, -side).rotated(Vector3.UP, -0.14)
+	var center := position_on_route(station, 11.1) - Vector3.UP * 0.74
+	outcrop.transform = Transform3D(basis.scaled_local(Vector3(1.8, 0.83, 0.86)), center)
+	add_child(outcrop)
+	for node in outcrop.find_children("*", "GeometryInstance3D", true, false):
+		var geometry := node as GeometryInstance3D
+		geometry.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# It is outside the camera's line of sight beyond this range.
+		geometry.visibility_range_end = 120.0
 
 func valid_ground_cover(station: float, side: float) -> bool:
 	return station >= 0.0 and station <= LENGTH and not (side > 0.0 and station >= 144.0 and station <= 154.0)
