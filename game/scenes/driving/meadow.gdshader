@@ -8,6 +8,8 @@ uniform bool use_art_turf = false;
 uniform bool root_beds = false;
 uniform vec2 first_root;
 uniform vec2 second_root;
+// Out of range when only the earlier beds are enabled.
+uniform vec2 late_root = vec2(1024.0, 22.0);
 uniform bool field_layout = false;
 uniform sampler2D aggregate : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec4 meadow_color : source_color = vec4(0.65, 0.75, 0.55, 1.0);
@@ -85,7 +87,8 @@ void fragment() {
 	if (root_beds) {
 		vec2 station_offset = meters.yx;
 		bool first = station_offset.x < (first_root.x + second_root.x) * 0.5;
-		vec2 local = station_offset - (first ? first_root : second_root);
+		bool late = station_offset.x > (second_root.x + late_root.x) * 0.5;
+		vec2 local = station_offset - (late ? late_root : (first ? first_root : second_root));
 		if (abs(local.x) < 4.5 && abs(local.y) < 4.0) {
 			local.x *= first ? 1.0 : -1.0;
 			// A downslope tongue of litter beside a smaller sheltered pocket.
@@ -93,9 +96,15 @@ void fragment() {
 			float tongue = length(vec2((local.x + 0.38 * local.y) / 3.15, (local.y + 0.65) / 2.35));
 			float pocket = length((local - vec2(1.5, 0.6)) / vec2(1.45, 1.5));
 			float margin = min(tongue, pocket) + (grass.g - turf_green_center) * 1.2;
+			if (late) {
+				// A thinner upslope seam with an unbroken turf fringe.
+				float skew = local.y + local.x * 0.42;
+				margin = length(vec2(local.x / 2.75, skew / 1.78))
+					+ (grass.g - turf_green_center) * 1.6;
+			}
 			float exposed = 1.0 - smoothstep(0.47, 1.07, margin);
 			vec3 litter = vec3(0.12, 0.075, 0.041) * (0.55 + 1.2 * grass.g);
-			ALBEDO = mix(ALBEDO, litter, exposed * 0.86);
+			ALBEDO = mix(ALBEDO, litter, exposed * (late ? 0.68 : 0.86));
 		}
 	}
 	ROUGHNESS = 1.0;

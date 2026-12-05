@@ -34,7 +34,12 @@ var lighting_baseline := false
 const ROOT_TREES := [Vector2(72, 21), Vector2(184, 24)] # station, lateral metres
 const EDGE_TUFTS := [Vector2(-2.4, -1.7), Vector2(-1.8, -2.9), Vector2(0.7, -2.8),
 		Vector2(2.8, 0.5), Vector2(2.2, 1.7)]
+const LATE_ROOT := Vector2(405, 22)
+const LATE_ROOT_TUFTS := [
+	Vector2(-2.3, -1.6), Vector2(-0.9, -2.6), Vector2(2.2, -1.7), Vector2(2.7, 0.8)
+]
 var grounded_trees := true
+var grounded_late_tree := true
 var field_wall_sections := 0
 var contact_mark: MeshInstance3D
 var contact_material: ShaderMaterial
@@ -109,6 +114,7 @@ func _ready() -> void:
 		if preferences.load("user://graphics.cfg") == OK:
 			smooth_graphics = bool(preferences.get_value("graphics", "smooth", false))
 	grounded_trees = not art_foliage_trial and not art_baseline and not "--tree-ground-baseline" in OS.get_cmdline_user_args()
+	grounded_late_tree = grounded_trees and not "--late-root-baseline" in OS.get_cmdline_user_args()
 	build_route()
 	build_world()
 	add_child(car)
@@ -185,7 +191,8 @@ func report_art_capture() -> void:
 		"field_wall_sections": field_wall_sections,
 		"directional_lighting": uses_directional_lighting(),
 		"surface_detail": uses_surface_detail(),
-		"grounded_trees": grounded_trees
+		"grounded_trees": grounded_trees,
+		"grounded_late_tree": grounded_late_tree
 	}))
 
 func apply_web_render_scale() -> void:
@@ -286,6 +293,8 @@ func build_route() -> void:
 				material.set_shader_parameter("root_beds", true)
 				material.set_shader_parameter("first_root", ROOT_TREES[0])
 				material.set_shader_parameter("second_root", ROOT_TREES[1])
+				if grounded_late_tree:
+					material.set_shader_parameter("late_root", LATE_ROOT)
 			draw_strip(edges[i], edges[i + 1], 0.0, material, 4.0)
 
 func tangent(d: float) -> Vector3:
@@ -858,6 +867,10 @@ func build_slope_vegetation() -> void:
 					planting = ROOT_TREES[slot] + fringe
 					ground = root_ground(planting.x, planting.y)
 					basis = basis.scaled(Vector3(0.75, 0.85, 0.75))
+				if grounded_late_tree and side > 0.0 and start == 378 and i < LATE_ROOT_TUFTS.size():
+					planting = LATE_ROOT + LATE_ROOT_TUFTS[i]
+					ground = root_ground(planting.x, planting.y)
+					basis = basis.scaled(Vector3(0.68, 0.82, 0.68))
 				grass_poses.append(Transform3D(basis, ground - Vector3.UP * 0.10))
 			for i in range(3):
 				var d := clampf(center + rng.randf_range(-12.0, 16.0), 3.0, LENGTH)
@@ -897,7 +910,7 @@ func build_slope_vegetation() -> void:
 	# Frame the close left verge at the first bend. Keep the right-hand
 	# farm vista open and place the next large crown where the road turns.
 	var mature_trees := [Vector3(ROOT_TREES[0].x, ROOT_TREES[0].y, 8.1), Vector3(ROOT_TREES[1].x, ROOT_TREES[1].y, 8.7), Vector3(278, 16, 9.2),
-			Vector3(294, 25, 8.6), Vector3(405, 22, 8.9), Vector3(486, 25, 8.3)]
+			Vector3(294, 25, 8.6), Vector3(LATE_ROOT.x, LATE_ROOT.y, 8.9), Vector3(486, 25, 8.3)]
 	if art_foliage_trial:
 		mature_trees[0] = Vector3(82, -13.1, 9.3)
 		mature_trees[1] = Vector3(164, -12.7, 8.7)
@@ -908,7 +921,7 @@ func build_slope_vegetation() -> void:
 		var tree := Node3D.new()
 		add_child(tree)
 		tree.position = position_on_route(planting.x, planting.y)
-		if grounded_trees and slot < ROOT_TREES.size():
+		if (grounded_trees and slot < ROOT_TREES.size()) or (grounded_late_tree and Vector2(planting.x, planting.y) == LATE_ROOT):
 			# The authored root flare spans the lowest 45 cm. Bury its flat
 			# bottom while leaving the upper flare visible on the slope.
 			tree.position = root_ground(planting.x, planting.y) - Vector3.UP * 0.22
