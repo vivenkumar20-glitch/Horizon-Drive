@@ -2,6 +2,7 @@ extends Node3D
 
 const LENGTH := 500.0
 const MinimapHud = preload("res://scenes/driving/greenvale_minimap.gd")
+const SlicePlanting = preload("res://scenes/driving/greenvale_slice_planting.gd")
 const RIGHT_GATE_START := 140.0
 const RIGHT_GATE_END := 158.0
 const RAIL_SECTIONS_PER_BATCH := 8
@@ -390,6 +391,11 @@ func build_world() -> void:
 			var radius := sqrt(float(slot))
 			d = grove.x + cos(phase) * radius * 5.6
 			offset = grove.y + sin(phase) * radius * 3.6
+		# Same tree instances, spaced into recognisable belts rather than clutter.
+		if compose and not prior_tree_layout_test:
+			var woodland := SlicePlanting.woodland(d, offset)
+			d = woodland.x
+			offset = woodland.y
 		var foot := position_on_route(d, offset)
 		var angle := rng.randf_range(-PI, PI)
 		var height := rng.randf_range(5, 10)
@@ -680,7 +686,12 @@ func build_roadside_grass() -> void:
 						height *= 1.0 + verge_weight * 0.16
 						footprint *= 1.0 + verge_weight * 0.06
 					var basis := Basis(Vector3.UP, rng.randf_range(-PI, PI)).scaled(Vector3(footprint, height, footprint))
-					grass.append(Transform3D(basis, position_on_route(station, side * offset)))
+					var planting := Vector2(station, side * offset)
+					if not composition_baseline and not art_baseline and not art_foliage_trial:
+						var group := SlicePlanting.grass(planting.x, planting.y)
+						if valid_ground_cover(group.x, side):
+							planting = group
+					grass.append(Transform3D(basis, position_on_route(planting.x, planting.y)))
 				# A few quieter details beyond the shoulder carry the patch into the field.
 				if cluster != 1:
 					var station := center + rng.randf_range(-2.0, 4.0)
@@ -756,7 +767,12 @@ func build_slope_vegetation() -> void:
 				var wide := rng.randf_range(1.75, 2.75)
 				var height := rng.randf_range(0.70, 1.15)
 				var basis := Basis(Vector3.UP, rng.randf_range(-PI, PI)).scaled(Vector3(wide, height, wide))
-				grass_poses.append(Transform3D(basis, position_on_route(d, side * off) - Vector3.UP * 0.10))
+				var planting := Vector2(d, side * off)
+				if not composition_baseline and not art_baseline and not art_foliage_trial:
+					var group := SlicePlanting.grass(d, side * off)
+					if valid_ground_cover(group.x, side):
+						planting = group
+				grass_poses.append(Transform3D(basis, position_on_route(planting.x, planting.y) - Vector3.UP * 0.10))
 			for i in range(3):
 				var d := clampf(center + rng.randf_range(-12.0, 16.0), 3.0, LENGTH)
 				var off := depth + rng.randf_range(1.0, 19.0)
@@ -764,7 +780,12 @@ func build_slope_vegetation() -> void:
 					continue
 				var size := rng.randf_range(0.34, 0.59)
 				var basis := Basis(Vector3.UP, rng.randf_range(-PI, PI)).scaled(Vector3(size, size * 0.90, size))
-				scrub_poses.append(Transform3D(basis, position_on_route(d, side * off) - Vector3.UP * 0.14))
+				var planting := Vector2(d, side * off)
+				if not composition_baseline and not art_baseline and not art_foliage_trial:
+					var group := SlicePlanting.shrub(d, side * off)
+					if valid_ground_cover(group.x, side):
+						planting = group
+				scrub_poses.append(Transform3D(basis, position_on_route(planting.x, planting.y) - Vector3.UP * 0.14))
 		add_ground_cover_batch(grass, grass_poses, 45.0, false)
 		collect_grass_distance(grass_poses, 45.0)
 		collect_hazel_distance(scrub_poses, 85.0)
