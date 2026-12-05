@@ -798,13 +798,17 @@ func build_bend_outcrop(rock: MeshInstance3D) -> void:
 	# Station, lateral distance, along-bank length scale, yaw. Interlocking
 	# faces expose a ledge; the lower saddle between exposures stays grassy.
 	for ledge: Vector4 in [
-			Vector4(97, 12.9, 3.2, 0.4), Vector4(99, 12.1, 5.5, -0.25),
+			Vector4(97.8, 12.7, 3.2, 0.4), Vector4(99.6, 12.3, 5.5, -0.25),
 			Vector4(101.4, 12.0, 5.9, 0.16), Vector4(104.1, 12.7, 4.4, 0.5),
-			Vector4(105.7, 13.6, 3.0, -0.8), Vector4(110, 14.2, 2.5, 1.1),
-			Vector4(121.4, 12.5, 3.5, -0.6), Vector4(123.3, 12.3, 5.2, 0.25),
-			Vector4(125.8, 12.8, 4.6, -0.1), Vector4(128, 13.5, 2.8, 0.8)]:
-		var basis := Basis(Vector3.UP, ledge.w).scaled(Vector3(3.0, 2.8, ledge.z))
-		var root := position_on_route(ledge.x, ledge.y) - Vector3.UP * (0.38 + 0.15 * cos(ledge.x))
+			Vector4(105.7, 13.2, 3.0, -0.8), Vector4(110, 14.2, 2.5, 1.1),
+			Vector4(122.1, 12.5, 3.5, -0.6), Vector4(123.3, 12.3, 5.2, 0.25),
+			Vector4(125.3, 12.8, 4.6, -0.1), Vector4(128, 13.5, 2.8, 0.8)]:
+		# Vary bedding and burial on each fracture, so the same boulder
+		# does not present a row of level front faces to the chase camera.
+		var fracture := sin(ledge.x * 1.35)
+		var bedding := Basis(Vector3.FORWARD, -0.26 + 0.18 * fracture) * Basis(Vector3.RIGHT, 0.24 * fracture)
+		var basis := bedding * Basis(Vector3.UP, ledge.w).scaled(Vector3(3.8, 1.8 + 0.65 * fracture, ledge.z))
+		var root := position_on_route(ledge.x, ledge.y) - Vector3.UP * (0.36 + 0.20 * cos(ledge.x))
 		poses.append(Transform3D(basis, root))
 	add_ground_cover_batch(slab, poses, 105.0, false)
 	slab.free()
