@@ -40,6 +40,8 @@ var hud := CanvasLayer.new()
 var readout := Label.new()
 var touch_zones: Dictionary = {}
 var fingers: Dictionary = {}
+# Keep pressed IDs even while they slide outside a control.
+var live_touch_ids: Dictionary = {}
 var finished := false
 var verified_motion := false
 var verified_steering := false
@@ -948,6 +950,7 @@ func set_drive_paused(next: bool) -> void:
 	if next == drive_paused:
 		return
 	fingers.clear()
+	live_touch_ids.clear()
 	drive_paused = next
 	rear_detail.set_braking(false)
 	pause_layer.visible = next
@@ -1100,11 +1103,16 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventScreenTouch:
 		if event.pressed:
+			live_touch_ids[event.index] = true
 			assign_touch(event.index, event.position)
 		else:
+			live_touch_ids.erase(event.index)
 			fingers.erase(event.index)
 	elif event is InputEventScreenDrag:
-		assign_touch(event.index, event.position)
+		# Ignore drag events from a touch that started before the
+		# interruption. Driving resumes only with a new press.
+		if live_touch_ids.has(event.index):
+			assign_touch(event.index, event.position)
 	elif event is InputEventMouseButton and event.device != InputEvent.DEVICE_ID_EMULATION and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
 			assign_touch(-1, event.position)
@@ -1122,8 +1130,9 @@ func assign_touch(index: int, pos: Vector2) -> void:
 			return
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
 		fingers.clear()
+		live_touch_ids.clear()
 		refresh_touch_states()
 
 func _physics_process(dt: float) -> void:
@@ -1301,7 +1310,54 @@ func verify_rail_contact() -> bool:
 	print("HD_RAILS_FULL_AND_GATE_OK")
 	return true
 
+func verify_touch_interruption() -> bool:
+	var drive_at := (touch_zones["Drive"] as Button).get_global_rect().get_center()
+	var left_at := (touch_zones["Left"] as Button).get_global_rect().get_center()
+	var brake_at := (touch_zones["Brake"] as Button).get_global_rect().get_center()
+	var press := InputEventScreenTouch.new()
+	press.index = 17
+	press.pressed = true
+	press.position = drive_at
+	var steer := InputEventScreenTouch.new()
+	steer.index = 18
+	steer.pressed = true
+	steer.position = left_at
+	var stale := InputEventScreenDrag.new()
+	stale.index = 17
+	stale.position = drive_at
+	for interruption: String in ["focus", "pause"]:
+		_input(press)
+		_input(steer)
+		if fingers.get(17) != "Drive" or fingers.get(18) != "Left":
+			return false
+		if interruption == "focus":
+			notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+		else:
+			set_drive_paused(true)
+			set_drive_paused(false)
+		_input(stale)
+		if not fingers.is_empty():
+			push_error("A touch without a fresh press reactivated Drive after " + interruption)
+			return false
+	_input(press)
+	_input(steer)
+	stale.position = brake_at
+	_input(stale)
+	if fingers.get(17) != "Brake" or fingers.get(18) != "Left":
+		return false
+	press.pressed = false
+	steer.pressed = false
+	_input(press)
+	_input(stale)
+	_input(steer)
+	return fingers.is_empty()
+
 func verify_drive() -> void:
+	if not verify_touch_interruption():
+		push_error("Touch interruption verification failed")
+		get_tree().quit(1)
+		return
+	print("HD_TOUCH_INTERRUPTION_OK")
 	if minimap != null:
 		var map_rect := minimap.get_global_rect()
 		var left_rect := (touch_zones["Left"] as Button).get_global_rect()
