@@ -98,15 +98,16 @@ try:
                 html = response.text()
                 needle = '"args":[]'
                 assert html.count(needle) == 1
-                args = ["--", "--minimap-perf"]
+                args = ["--", "--render-budget-perf"]
                 if profile == "baseline":
-                    args.append("--minimap-baseline")
+                    args.append("--render-budget-baseline")
                 html = html.replace(needle, '"args":' + json.dumps(args))
                 route.fulfill(response=response, body=html)
             probe.route(url, inject_profile)
-            with probe.expect_console_message(predicate=lambda m: m.text.startswith("HD_MINIMAP_PERF "), timeout=60000) as signal:
+            with probe.expect_console_message(predicate=lambda m: m.text.startswith("HD_RENDER_BUDGET "), timeout=60000) as signal:
                 probe.goto(url)
-            scale = float(signal.value.text.rsplit(" ", 1)[1])
+            _, scale_arg, shadow_arg = signal.value.text.split()
+            scale, shadow_size = float(scale_arg), int(shadow_arg)
             # Slow software rendering can take several hundred ms per frame.
             # Wait for a matched number of steady samples, not a 4-second wall clock.
             probe.wait_for_timeout(2400)
@@ -116,15 +117,16 @@ try:
             probe.screenshot(path=root / f"build/greenvale-high-dpi-{profile}.png")
             probe.close()
             assert len(samples) >= 8, (profile, len(samples))
-            return {"scale": scale, "frames": len(samples), "median_ms": round(samples[len(samples)//2], 2),
+            return {"scale": scale, "shadow_size": shadow_size, "frames": len(samples), "median_ms": round(samples[len(samples)//2], 2),
                     "p95_ms": round(samples[int(0.95 * (len(samples)-1))], 2),
                     "over_33ms_pct": round(100 * sum(s > 33.5 for s in samples) / len(samples), 1)}
 
         import json
         perf = {profile: render_probe(profile) for profile in ("baseline", "optimized")}
         assert perf["baseline"]["scale"] == 1.0 and perf["optimized"]["scale"] == 1.0, perf
+        assert (perf["baseline"]["shadow_size"], perf["optimized"]["shadow_size"]) == (4096, 2048), perf
         (root / "build/greenvale-frame-pacing.json").write_text(json.dumps(perf, indent=2) + "\n")
-        print("Greenvale full-screen baseline vs minimap redraw, full-resolution SwiftShader frame timings (not a real-phone benchmark)", perf)
+        print("Greenvale full-screen original vs lean shadow pass, full-resolution SwiftShader frame timings (not a real-phone benchmark)", perf)
         browser.close()
 finally:
     server.shutdown()
