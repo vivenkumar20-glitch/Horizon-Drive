@@ -396,5 +396,49 @@
         "bytes": 139808
       }
     ]
+  },
+  {
+    "id": "greenvale-photographic-clouds",
+    "author": "Greg Zaal (photography), Jarod Guest (sky edit) / Poly Haven",
+    "source": "https://polyhaven.com/a/kloofendal_38d_partly_cloudy_puresky",
+    "license": "CC0-1.0",
+    "conversion": "Verified 2K HDR source. Framed original cloud bank for the -Z chase view, suppressed solar hotspot, composited cloud opacity over a blue gradient (no additive clipping), and packaged a 1024×512 WebP panorama. Gameplay sun remains the only directional shadow source.",
+    "upstream": [
+      {
+        "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/kloofendal_38d_partly_cloudy_puresky_2k.hdr",
+        "sha256": "a24bde75b46707fb51770626fad7dbd6986eb80754e4b05bc76739d4f3122cd7",
+        "bytes": 5294817
+      }
+    ],
+    "files": [
+      {
+        "path": "game/assets/landmarks/greenvale-photo-clouds.webp",
+        "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/kloofendal_38d_partly_cloudy_puresky_2k.hdr",
+        "sha256": "0c61cb30b22b09df4f6b4e94c268e46dcaeb60e3e74922830eed3c9ab7525bad",
+        "bytes": 14032
+      }
+    ]
+  },
+  {
+    "id": "greenvale-dry-stone-wall",
+    "author": "tevy",
+    "source": "https://tevy.dev/models/stone-wall",
+    "license": "CC0-1.0",
+    "conversion": "Pinned v1 LOD2 (288 triangles per segment). Expanded meshopt/quantized attributes and converted embedded Basis textures to PNG for Godot; 15 instances ride the existing terrain outside the west rail; no new collision or live shadow.",
+    "upstream": [
+      {
+        "url": "https://tevy.dev/models/stone-wall/v1/lod2.glb",
+        "sha256": "af99a365cd61cda7593ec76bf6662b34612cb39b4306829df6e75bc68caa2a63",
+        "bytes": 52300
+      }
+    ],
+    "files": [
+      {
+        "path": "game/assets/landmarks/greenvale-dry-stone.glb",
+        "url": "https://tevy.dev/models/stone-wall/v1/lod2.glb",
+        "sha256": "f6f517dd06066e75e7aff59d192c7739a5f026d08c0a783d201174496e0b98ac",
+        "bytes": 164840
+      }
+    ]
   }
 ]

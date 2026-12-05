@@ -24,3 +24,17 @@ Run the standard GitHub verification. The browser harness compares the legacy ar
 The v27 scenery and existing car model, driving physics, controls and cameras are unchanged. A small untextured, two-triangle contact plane follows the road normal/yaw under the car, with no new light, physics collider, texture or shadow draw. It fades as the car approaches the road edge, and disappears through the farm opening off the road. The real sun shadow remains. A local paint material override reduces clipped white highlights without changing the model, tail lights, wheel geometry or owner-selected white appearance.
 
 The headless test checks the contact plane's pitch and height at six stations, off-road fade and reset alongside existing wheel/brake/guardrail/route tests. Compare v27 against the grounding candidate at 0/62/150/300/450 m in the same scenery and full render scale; 62 m stays the measured A/B and B/A check. Inspect under the rear wheels and across slopes for clipping or shimmering. This pass does not assert device FPS or complete the overall art review.
+
+## Daylight contrast trial
+
+Owner feedback: color is still washed out. Keep the accepted v28 car and geometry; this is a direct-light versus ambient-fill change, not a saturation filter or render-scale change. Maintain the same sun angle, shadows, textures and UI. Lower/cool ambient fill for tree/roadside shade, balance with modestly stronger warm direct sunlight, reduce the haze slightly and retain cool distance separation. Verify white paint isn't clipped again, asphalt doesn't go gray-white, and shadow detail is still legible.
+
+Capture exact v28 baseline with `--daylight-baseline` and the candidate from the same chase camera at 0/62/150/300/450 m. Both variants must include Carrera grounding plus v27 meadow. Record parked and moving full-resolution tests in both orders, compare stills in sun and shade, and complete the full B01 touch test. This pass reuses the existing cloud image; it is not a higher-resolution sky replacement.
+
+## Coherent first bend — combined review
+
+The owner asked to stop shipping individually subtle tweaks. Keep the verified daylight contrast as an ingredient of this pass, not a separate release. Use real 2K photo cloud detail in the existing one-sample sky cover, intentional warm pasture and darker hedgerow fields, stronger woodland ridges and the premade dry-stone boundary behind the west rail. No gameplay obstacle, extra light, second texture read or expanding road. The landscape extends past the bend visually, not as a new driveable region. Keep the existing 500 m acceptance gate and same camera for matched frames; review on Android browser as available. `--composition-baseline` retains v28 car, layout and lighting, which is the actual comparison. The isolated Codex planting helper (source commit f4b7a25cfba8100ce370658fbb17fe2fda959a41) is integrated: grass, hazel and woodland are relocated within the slice after existing filters, with unchanged counts, authored scales and batch paths. The helper’s isolated 4.4.1 test covered 24,120 deterministic cases. Full chase-camera and benchmark review still gate release.
+
+### Sky and field tuning
+
+The reframed additive cover clipped into a white bank; the candidate now uses a bounded photographic panorama (same CC0 source) and one sky texture lookup in place of additive coverage. The complete broad field/short-verge tint now runs on existing strip vertices, not per ground pixel. Road and gravel texture filtering and the v28 baseline shader path are preserved.

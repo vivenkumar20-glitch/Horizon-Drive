@@ -2,6 +2,7 @@ extends Node3D
 
 const LENGTH := 500.0
 const MinimapHud = preload("res://scenes/driving/greenvale_minimap.gd")
+const SlicePlanting = preload("res://scenes/driving/greenvale_slice_planting.gd")
 const RIGHT_GATE_START := 140.0
 const RIGHT_GATE_END := 158.0
 const RAIL_SECTIONS_PER_BATCH := 8
@@ -27,6 +28,9 @@ var sedan_baseline := false
 var car := Node3D.new()
 var rear_detail := preload("res://scenes/driving/sedan_details.gd").new()
 var contact_baseline := false
+var daylight_baseline := false
+var composition_baseline := false
+var field_wall_sections := 0
 var contact_mark: MeshInstance3D
 var contact_material: ShaderMaterial
 var contact_strength := -1.0
@@ -76,6 +80,8 @@ func _ready() -> void:
 	prior_asphalt_test = "--asphalt-baseline" in OS.get_cmdline_user_args()
 	sedan_baseline = "--vehicle-baseline" in OS.get_cmdline_user_args()
 	contact_baseline = "--contact-baseline" in OS.get_cmdline_user_args()
+	composition_baseline = "--composition-baseline" in OS.get_cmdline_user_args()
+	daylight_baseline = composition_baseline or "--daylight-baseline" in OS.get_cmdline_user_args()
 	minimap_baseline = "--minimap-baseline" in OS.get_cmdline_user_args()
 	minimap_perf = "--minimap-perf" in OS.get_cmdline_user_args()
 	render_budget_baseline = "--render-budget-baseline" in OS.get_cmdline_user_args()
@@ -160,7 +166,9 @@ func report_art_capture() -> void:
 		"atlas": directional_shadow_size,
 		"station": art_station,
 		"vehicle_contact": contact_mark != null,
-		"vehicle_paint_tuned": rear_detail.carrera_paint != null
+		"vehicle_paint_tuned": rear_detail.carrera_paint != null,
+		"daylight_contrast": not daylight_baseline and not art_baseline,
+		"field_wall_sections": field_wall_sections
 	}))
 
 func apply_web_render_scale() -> void:
@@ -233,6 +241,7 @@ func build_route() -> void:
 		meadow.set_shader_parameter("turf_repeat_ratio", 2.0)
 		meadow.set_shader_parameter("meadow_color", Color(0.73, 0.78, 0.66, 1.0))
 		meadow.set_shader_parameter("turf_green_center", 0.30)
+		meadow.set_shader_parameter("field_layout", not composition_baseline)
 	meadow.set_shader_parameter("aggregate", ASPHALT)
 	if not prior_field_detail_test:
 		meadow.set_shader_parameter("dry_field", Vector3(1.22, 1.04, 0.71) if art_baseline else Vector3(1.19, 1.03, 0.82))
@@ -312,6 +321,8 @@ func fit_model(scene: PackedScene, parent: Node3D, height: float, muted_broadlea
 const BROADLEAF_PLACEMENTS := [6, 13]
 
 func build_world() -> void:
+	var contrast_daylight := not daylight_baseline and not art_baseline
+	var compose := not composition_baseline and not art_baseline
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
@@ -323,26 +334,34 @@ func build_world() -> void:
 	sky_material.ground_horizon_color = sky_material.sky_horizon_color
 	sky_material.ground_bottom_color = Color("#b7c8cc")
 	sky_material.ground_curve = 0.30
-	# A static premade cloud layer uses the existing sky material, fog, and sun.
-	sky_material.sky_cover = preload("res://assets/landmarks/greenvale-clouds.webp")
-	sky_material.sky_cover_modulate = Color(1.0, 1.0, 1.0, 0.68 if art_baseline else 0.44)
-	sky.sky_material = sky_material
+	if compose:
+		# The clouds are baked into a bounded range instead of added by the
+		# procedural sky. One panoramic lookup keeps the fill budget small.
+		var photo_sky := PanoramaSkyMaterial.new()
+		photo_sky.panorama = preload("res://assets/landmarks/greenvale-photo-clouds.webp")
+		sky.sky_material = photo_sky
+	else:
+		sky_material.sky_cover = preload("res://assets/landmarks/greenvale-clouds.webp")
+		sky_material.sky_cover_modulate = Color(1.0, 1.0, 1.0, 0.68 if art_baseline else 0.44)
+		sky.sky_material = sky_material
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("#d8e7ec")
-	env.ambient_light_energy = 0.39
+	# Recover contrast in shade without tinting the whole frame or increasing
+	# saturation. Keep the same sun direction and rebalance only direct/fill.
+	env.ambient_light_color = Color("#c5d2e0" if contrast_daylight else "#d8e7ec")
+	env.ambient_light_energy = 0.30 if contrast_daylight else 0.39
 	env.fog_enabled = true
-	env.fog_density = 0.0016 if art_baseline else 0.00115
+	env.fog_density = 0.0016 if art_baseline else (0.00103 if contrast_daylight else 0.00115)
 	# Preserve a visible sky gradient while retaining distance haze on the hills.
 	env.fog_sky_affect = 0.28 if art_baseline else 0.12
-	env.fog_light_color = Color("#c8d7df")
+	env.fog_light_color = Color("#bccddc" if contrast_daylight else "#c8d7df")
 	var world := WorldEnvironment.new()
 	world.environment = env
 	add_child(world)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-28, -48, 0)
-	sun.light_color = Color("#fff0d1")
-	sun.light_energy = 1.02 if art_baseline else 0.97
+	sun.light_color = Color("#fff2d8" if contrast_daylight else "#fff0d1")
+	sun.light_energy = 1.02 if art_baseline else (1.05 if contrast_daylight else 0.97)
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 45
 	if not full_quality_test:
@@ -374,6 +393,11 @@ func build_world() -> void:
 			var radius := sqrt(float(slot))
 			d = grove.x + cos(phase) * radius * 5.6
 			offset = grove.y + sin(phase) * radius * 3.6
+		# Same tree instances, spaced into recognisable belts rather than clutter.
+		if compose and not prior_tree_layout_test:
+			var woodland := SlicePlanting.woodland(d, offset)
+			d = woodland.x
+			offset = woodland.y
 		var foot := position_on_route(d, offset)
 		var angle := rng.randf_range(-PI, PI)
 		var height := rng.randf_range(5, 10)
@@ -395,6 +419,8 @@ func build_world() -> void:
 	if not full_quality_test:
 		batch_roadside_trees(tree_chunks)
 	build_field_entrance()
+	if compose:
+		build_slice_wall()
 	build_roadside_grass()
 	if not prior_field_detail_test:
 		build_slope_vegetation()
@@ -403,6 +429,36 @@ func build_world() -> void:
 	build_guardrails()
 	if not prior_horizon_test:
 		build_distant_landscape()
+
+func build_slice_wall() -> void:
+	# A property boundary behind the west guardrail, not a new road obstacle.
+	# Use the 288-triangle LOD2 kit exactly where it frames the bend.
+	var sample := Node3D.new()
+	add_child(sample)
+	fit_model(preload("res://assets/landmarks/greenvale-dry-stone.glb"), sample, 0.80)
+	var pieces: Array[Transform3D] = []
+	for station in range(76, 121, 3):
+		var d := float(station)
+		var heading := tangent(d)
+		var normal := heading.cross(Vector3.UP).normalized().cross(heading).normalized()
+		var setback := -8.35 - 0.015 * (d - 76.0) + 0.45 * sin(d * 0.063)
+		var root := position_on_route(d, setback) - Vector3.UP * 0.06
+		pieces.append(Transform3D(Basis(heading, normal, heading.cross(normal)), root))
+	field_wall_sections = pieces.size()
+	for item in sample.find_children("*", "MeshInstance3D", true, false):
+		var part := item as MeshInstance3D
+		var local_piece := sample.global_transform.affine_inverse() * part.global_transform
+		var batch := MultiMesh.new()
+		batch.transform_format = MultiMesh.TRANSFORM_3D
+		batch.mesh = part.mesh
+		batch.instance_count = pieces.size()
+		for i in pieces.size():
+			batch.set_instance_transform(i, pieces[i] * local_piece)
+		var row := MultiMeshInstance3D.new()
+		row.multimesh = batch
+		row.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(row)
+	sample.free()
 
 func build_distant_landscape() -> void:
 	# A low-detail extension of the existing terrain, outside the drive.
@@ -429,6 +485,8 @@ func build_distant_landscape() -> void:
 					var height := 19.0 + 7.0 * sin(a * 0.010 + 0.6) + 6.5 * cos(a * 0.0043 - 0.8) + 2.6 * cos(a * 0.035)
 					if not near:
 						height = 64.0 + 17.0 * sin(a * 0.0071 - 1.4) + 9.0 * cos(a * 0.013 + 0.9) + 3.8 * sin(a * 0.028)
+					if not composition_baseline and not art_baseline and near:
+						height += 7.0 + 5.0 * sin(a * 0.0091 + 1.1)
 					var curve := 12.0 * sin(a * 0.0051 + float(layer))
 					var depth := (226.0 if near else 328.0) + curve
 					var y := height if row == 1 else -8.0
@@ -440,6 +498,9 @@ func build_distant_landscape() -> void:
 						# ridge vertices. No distant trees, material reads or draw calls.
 						var patch := sin(a * 0.018 + 0.55) + 0.44 * cos(a * 0.036 - 0.6)
 						ridge_color = ridge_color.lerp(Color("#506e63"), smoothstep(-0.25, 0.36, patch) * (0.73 if row == 0 else 0.46))
+						if not composition_baseline:
+							var woodland := smoothstep(-0.08, 0.25, patch + 0.18 * cos(a * 0.082))
+							ridge_color = ridge_color.lerp(Color("#486352"), woodland * (0.38 if row == 1 else 0.56))
 					surface.set_color(ridge_color)
 					surface.add_vertex(Vector3(a, y, front - float(row) * depth))
 	var hills := MeshInstance3D.new()
@@ -627,7 +688,12 @@ func build_roadside_grass() -> void:
 						height *= 1.0 + verge_weight * 0.16
 						footprint *= 1.0 + verge_weight * 0.06
 					var basis := Basis(Vector3.UP, rng.randf_range(-PI, PI)).scaled(Vector3(footprint, height, footprint))
-					grass.append(Transform3D(basis, position_on_route(station, side * offset)))
+					var planting := Vector2(station, side * offset)
+					if not composition_baseline and not art_baseline and not art_foliage_trial:
+						var group := SlicePlanting.grass(planting.x, planting.y)
+						if valid_ground_cover(group.x, side):
+							planting = group
+					grass.append(Transform3D(basis, position_on_route(planting.x, planting.y)))
 				# A few quieter details beyond the shoulder carry the patch into the field.
 				if cluster != 1:
 					var station := center + rng.randf_range(-2.0, 4.0)
@@ -703,7 +769,12 @@ func build_slope_vegetation() -> void:
 				var wide := rng.randf_range(1.75, 2.75)
 				var height := rng.randf_range(0.70, 1.15)
 				var basis := Basis(Vector3.UP, rng.randf_range(-PI, PI)).scaled(Vector3(wide, height, wide))
-				grass_poses.append(Transform3D(basis, position_on_route(d, side * off) - Vector3.UP * 0.10))
+				var planting := Vector2(d, side * off)
+				if not composition_baseline and not art_baseline and not art_foliage_trial:
+					var group := SlicePlanting.grass(d, side * off)
+					if valid_ground_cover(group.x, side):
+						planting = group
+				grass_poses.append(Transform3D(basis, position_on_route(planting.x, planting.y) - Vector3.UP * 0.10))
 			for i in range(3):
 				var d := clampf(center + rng.randf_range(-12.0, 16.0), 3.0, LENGTH)
 				var off := depth + rng.randf_range(1.0, 19.0)
@@ -711,7 +782,12 @@ func build_slope_vegetation() -> void:
 					continue
 				var size := rng.randf_range(0.34, 0.59)
 				var basis := Basis(Vector3.UP, rng.randf_range(-PI, PI)).scaled(Vector3(size, size * 0.90, size))
-				scrub_poses.append(Transform3D(basis, position_on_route(d, side * off) - Vector3.UP * 0.14))
+				var planting := Vector2(d, side * off)
+				if not composition_baseline and not art_baseline and not art_foliage_trial:
+					var group := SlicePlanting.shrub(d, side * off)
+					if valid_ground_cover(group.x, side):
+						planting = group
+				scrub_poses.append(Transform3D(basis, position_on_route(planting.x, planting.y) - Vector3.UP * 0.14))
 		add_ground_cover_batch(grass, grass_poses, 45.0, false)
 		collect_grass_distance(grass_poses, 45.0)
 		collect_hazel_distance(scrub_poses, 85.0)
@@ -1198,6 +1274,12 @@ func verify_drive() -> void:
 			get_tree().quit(1)
 			return
 		print("HD_CARRERA_WHEELS_AND_BRAKES_OK")
+	if not composition_baseline and not art_baseline and field_wall_sections != 15:
+		push_error("Greenvale field wall placement failed")
+		get_tree().quit(1)
+		return
+	if field_wall_sections > 0:
+		print("HD_FIELD_WALL_OK")
 	if contact_mark != null:
 		if rear_detail.carrera_paint == null or not verify_vehicle_contact():
 			push_error("Carrera grounding or white paint verification failed")

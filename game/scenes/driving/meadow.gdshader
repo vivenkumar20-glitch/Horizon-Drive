@@ -5,6 +5,7 @@ uniform sampler2D turf : source_color, filter_linear_mipmap_anisotropic, repeat_
 // Trilinear sampling bounds field cost; road and gravel stay anisotropic.
 uniform sampler2D turf_art : source_color, filter_linear_mipmap, repeat_enable;
 uniform bool use_art_turf = false;
+uniform bool field_layout = false;
 uniform sampler2D aggregate : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec4 meadow_color : source_color = vec4(0.65, 0.75, 0.55, 1.0);
 
@@ -13,6 +14,34 @@ uniform float turf_green_center = 0.21;
 
 uniform vec3 dry_field = vec3(1.02, 0.96, 0.85);
 uniform vec3 green_field = vec3(0.91, 1.07, 0.93);
+
+varying vec3 field_color;
+
+vec3 blend_field(vec2 meters) {
+	float edge = abs(meters.x) - 3.6;
+	float field_patch = 0.5 + 0.5 * sin(meters.x * 0.058 + sin(meters.y * 0.083) * 1.8) * sin(meters.y * 0.031 + meters.x * 0.023);
+	vec3 tint = mix(dry_field, green_field, field_patch);
+	float bank = meters.x * 0.65;
+	float patch = 0.54 + 0.27 * sin(meters.y * 0.17 + sin(bank) * 1.25)
+		+ 0.19 * cos(bank * 0.89 - meters.y * 0.11);
+	vec3 bank_tint = mix(vec3(0.85, 0.92, 0.79), vec3(1.14, 1.04, 0.91), smoothstep(0.21, 0.84, patch));
+	return tint * mix(bank_tint, vec3(1.0), smoothstep(14.0, 38.0, edge));
+}
+
+void vertex() {
+	field_color = vec3(1.0);
+	if (field_layout) {
+		vec2 meters = UV * 4.0;
+		float station = meters.y;
+		float slice_weight = smoothstep(12.0, 30.0, station) * (1.0 - smoothstep(249.0, 273.0, station));
+		float bough = meters.x + 2.4 * sin(station * 0.040);
+		float pasture = smoothstep(11.0, 16.0, bough) * (1.0 - smoothstep(58.0, 70.0, bough));
+		pasture *= smoothstep(49.0, 74.0, station) * (1.0 - smoothstep(187.0, 222.0, station));
+		float hedgebank = smoothstep(12.0, 18.0, -bough) * (1.0 - smoothstep(39.0, 57.0, -bough));
+		field_color = blend_field(meters) * mix(vec3(1.0), vec3(1.22, 1.11, 0.76), pasture * slice_weight) *
+			mix(vec3(1.0), vec3(0.78, 0.86, 0.77), hedgebank * slice_weight);
+	}
+}
 
 void fragment() {
 	vec2 meters = UV * 4.0;
@@ -23,15 +52,9 @@ void fragment() {
 		grass = texture(turf, UV).rgb;
 	}
 	float edge = abs(meters.x) - 3.6;
-	// Broad, low-contrast patches break up the repeating turf without new texture reads.
-	float field_patch = 0.5 + 0.5 * sin(meters.x * 0.058 + sin(meters.y * 0.083) * 1.8) * sin(meters.y * 0.031 + meters.x * 0.023);
-	vec3 field_tint = mix(dry_field, green_field, field_patch);
-	// Irregular shorter grass and dry ground transition into the taller model patches.
-	float bank = meters.x * 0.65;
-	float patch = 0.54 + 0.27 * sin(meters.y * 0.17 + sin(bank) * 1.25)
-		+ 0.19 * cos(bank * 0.89 - meters.y * 0.11);
-	vec3 bank_tint = mix(vec3(0.85, 0.92, 0.79), vec3(1.14, 1.04, 0.91), smoothstep(0.21, 0.84, patch));
-	ALBEDO = grass * meadow_color.rgb * field_tint * mix(bank_tint, vec3(1.0), smoothstep(14.0, 38.0, edge));
+	// Keep the authentic v28 shader path for the fixed reference capture.
+	vec3 tint = field_layout ? field_color : blend_field(meters);
+	ALBEDO = grass * meadow_color.rgb * tint;
 	if (edge < 2.45) {
 		vec3 stone = texture(aggregate, meters * 1.24).rgb;
 		float grain = dot(stone, vec3(0.30, 0.59, 0.11));

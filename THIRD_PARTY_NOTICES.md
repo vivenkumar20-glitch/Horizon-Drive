@@ -19,3 +19,6 @@ The distinct roadside broadleaf is CommonTree_2 by Quaternius, released under CC
 [Meadow Ground](https://tevy.dev/materials/meadow-ground), tevy, CC0 1.0. Uses the pinned v1 1K color map at its authored 2 m repeat. Converted from KTX2 to an albedo-adjusted JPEG; provenance is in the approved asset manifest.
 
 The trial trees use tevy’s [Grey Alder](https://tevy.dev/models/grey-alder), CC0 1.0, v1 LOD2 geometry and textures converted to Godot-compatible formats. Source checksum is pinned in the asset manifest.
+### Greenvale daylight composition
+- [Kloofendal 38d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_38d_partly_cloudy_puresky) by Greg Zaal and Jarod Guest / Poly Haven, CC0 1.0. Composited from a 2K HDR source as a 1024×512 photographic WebP sky, with the solar hotspot suppressed.
+- [Dry-Stone Field Wall](https://tevy.dev/models/stone-wall) by tevy, CC0 1.0. Pinned v1 LOD2 source decompressed and textures normalized for Godot. Exact source and output hashes are in the approved manifest.
