@@ -111,6 +111,11 @@ func _ready() -> void:
 	# The camera target sits 6 cm above the surface. Keep tire contact at road height.
 	sedan.position.y = -0.06
 	rear_detail.attach(sedan, not sedan_baseline, not contact_baseline)
+	if uses_directional_lighting() and rear_detail.carrera_paint != null:
+		# Keep the stronger sun on the scenery and recover detail only on
+		# the neutral white car. Do not dim the valley or alter glass/lamps.
+		rear_detail.carrera_paint.albedo_color *= Color(0.85, 0.85, 0.85, 1.0)
+		rear_detail.carrera_paint.metallic_specular = 0.30
 	if not sedan_baseline and not contact_baseline:
 		build_vehicle_contact()
 	for wheel in car.find_children("wheel-*", "Node3D", true, false):
