@@ -27,6 +27,7 @@ var sedan_baseline := false
 var car := Node3D.new()
 var rear_detail := preload("res://scenes/driving/sedan_details.gd").new()
 var contact_baseline := false
+var daylight_baseline := false
 var contact_mark: MeshInstance3D
 var contact_material: ShaderMaterial
 var contact_strength := -1.0
@@ -76,6 +77,7 @@ func _ready() -> void:
 	prior_asphalt_test = "--asphalt-baseline" in OS.get_cmdline_user_args()
 	sedan_baseline = "--vehicle-baseline" in OS.get_cmdline_user_args()
 	contact_baseline = "--contact-baseline" in OS.get_cmdline_user_args()
+	daylight_baseline = "--daylight-baseline" in OS.get_cmdline_user_args()
 	minimap_baseline = "--minimap-baseline" in OS.get_cmdline_user_args()
 	minimap_perf = "--minimap-perf" in OS.get_cmdline_user_args()
 	render_budget_baseline = "--render-budget-baseline" in OS.get_cmdline_user_args()
@@ -160,7 +162,8 @@ func report_art_capture() -> void:
 		"atlas": directional_shadow_size,
 		"station": art_station,
 		"vehicle_contact": contact_mark != null,
-		"vehicle_paint_tuned": rear_detail.carrera_paint != null
+		"vehicle_paint_tuned": rear_detail.carrera_paint != null,
+		"daylight_contrast": not daylight_baseline and not art_baseline
 	}))
 
 func apply_web_render_scale() -> void:
@@ -312,6 +315,7 @@ func fit_model(scene: PackedScene, parent: Node3D, height: float, muted_broadlea
 const BROADLEAF_PLACEMENTS := [6, 13]
 
 func build_world() -> void:
+	var contrast_daylight := not daylight_baseline and not art_baseline
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
@@ -329,20 +333,22 @@ func build_world() -> void:
 	sky.sky_material = sky_material
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("#d8e7ec")
-	env.ambient_light_energy = 0.39
+	# Recover contrast in shade without tinting the whole frame or increasing
+	# saturation. Keep the same sun direction and rebalance only direct/fill.
+	env.ambient_light_color = Color("#c5d2e0" if contrast_daylight else "#d8e7ec")
+	env.ambient_light_energy = 0.30 if contrast_daylight else 0.39
 	env.fog_enabled = true
-	env.fog_density = 0.0016 if art_baseline else 0.00115
+	env.fog_density = 0.0016 if art_baseline else (0.00103 if contrast_daylight else 0.00115)
 	# Preserve a visible sky gradient while retaining distance haze on the hills.
 	env.fog_sky_affect = 0.28 if art_baseline else 0.12
-	env.fog_light_color = Color("#c8d7df")
+	env.fog_light_color = Color("#bccddc" if contrast_daylight else "#c8d7df")
 	var world := WorldEnvironment.new()
 	world.environment = env
 	add_child(world)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-28, -48, 0)
-	sun.light_color = Color("#fff0d1")
-	sun.light_energy = 1.02 if art_baseline else 0.97
+	sun.light_color = Color("#fff2d8" if contrast_daylight else "#fff0d1")
+	sun.light_energy = 1.02 if art_baseline else (1.05 if contrast_daylight else 0.97)
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 45
 	if not full_quality_test:
