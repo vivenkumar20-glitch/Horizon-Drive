@@ -93,9 +93,7 @@ void fragment() {
 			local.x *= first ? 1.0 : -1.0;
 			// A downslope tongue of litter beside a smaller sheltered pocket.
 			// The existing turf supplies the grain and breaks up the margin.
-			float tongue = length(vec2((local.x + 0.38 * local.y) / 3.15, (local.y + 0.65) / 2.35));
-			float pocket = length((local - vec2(1.5, 0.6)) / vec2(1.45, 1.5));
-			float margin = min(tongue, pocket) + (grass.g - turf_green_center) * 1.2;
+			float margin;
 			if (late) {
 				// Ground beside the trunk stays open on the road-facing side.
 				// Off-centre contours blend an exposed belt into the uphill tufts.
@@ -103,6 +101,10 @@ void fragment() {
 				float slope = length(vec2((local.x + 0.32) / 4.1, skew / 2.32));
 				float upper = length((local - vec2(1.8, 0.38)) / vec2(2.8, 1.42));
 				margin = min(slope, upper) + (grass.g - turf_green_center) * 1.35;
+			} else {
+				float tongue = length(vec2((local.x + 0.38 * local.y) / 3.15, (local.y + 0.65) / 2.35));
+				float pocket = length((local - vec2(1.5, 0.6)) / vec2(1.45, 1.5));
+				margin = min(tongue, pocket) + (grass.g - turf_green_center) * 1.2;
 			}
 			float exposed = 1.0 - smoothstep(0.47, 1.07, margin);
 			vec3 litter = vec3(0.12, 0.075, 0.041) * (0.55 + 1.2 * grass.g);

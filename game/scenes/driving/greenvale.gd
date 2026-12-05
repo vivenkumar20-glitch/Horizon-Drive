@@ -922,12 +922,14 @@ func build_slope_vegetation() -> void:
 		if late_tree:
 			# Advance the focal tree into the driver's view before it passes the rail.
 			planting = Vector3(LATE_ROOT.x, LATE_ROOT.y, planting.z)
-		var detailed_verge := (art_foliage_trial and slot < 3) or late_tree
+		var detailed_verge := art_foliage_trial and slot < 3
 		var tree := Node3D.new()
 		add_child(tree)
 		tree.position = position_on_route(planting.x, planting.y)
 		if late_tree:
-			tree.position = root_ground(planting.x, planting.y) - Vector3.UP * 0.13
+			# Keep the rooted broadleaf mesh used by the existing route.
+			# A tighter silhouette exposes the soil and avoids a wider set of leaf cards.
+			tree.position = root_ground(planting.x, planting.y) - Vector3.UP * 0.19
 		elif grounded_trees and slot < ROOT_TREES.size():
 			# The authored root flare spans the lowest 45 cm. Bury its flat
 			# bottom while leaving the upper flare visible on the slope.
@@ -937,6 +939,8 @@ func build_slope_vegetation() -> void:
 		# at 1,980 LOD2 triangles, versus the previous 5,625 per tree.
 		var model := preload("res://assets/vegetation/greenvale-grey-alder.glb") if detailed_verge else BROADLEAF
 		fit_model(model, tree, planting.z, not detailed_verge)
+		if late_tree:
+			tree.scale = Vector3(0.83, 0.91, 0.83)
 		for node in tree.find_children("*", "MeshInstance3D", true, false):
 			(node as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
