@@ -1,0 +1,12 @@
+# Horizon Drive decision log
+
+A decision changes or clarifies how we apply the [Master Plan](MASTER_PLAN.md); progress evidence belongs in [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md). Dates are UTC. Superseding a decision requires a dated entry with its consequence, not a silent edit to the plan.
+
+| ID | Date | Decision and reasoning | Consequence |
+|---|---|---|---|
+| HD-D001 | 2026-12-05 | The owner's Master Plan remains primary. The Visual Overhaul is an M3–M4 supplement and may refine outdated art requirements only. | Protect gameplay, current architecture, release scope and mobile performance. Use one roadmap/checklist; route or renderer changes are not implied by a reference. |
+| HD-D002 | 2026-12-05 | Keep Greenvale 500 m as the acceptance benchmark. Focus the art iteration on about 270 m inside it so a small area can prove the look and cost first. | No road extension now. A prototype restart is allowed for testability; the P0 continuous route must not force one. |
+| HD-D003 | 2026-12-05 | Preserve current Carrera, driver controls, minimap, rails/farm gate and full draw-distance work. A visual example of a wall or wooden fence is not a request to remove functional barriers. | Rebalance materials and composition without changing handling, road side or gate collision. Any future functional redesign gets its own acceptance evidence. |
+| HD-D004 | 2026-12-05 | Use measured image quality. Full 1.0 scene scale is default; Smooth is a user choice. A separate sun shadow texture is not screen resolution. | Log physical/drawing-buffer and CSS sizes, platform, preset and frame timing. Use today’s Godot Compatibility; consider another renderer only as a separately isolated phase. |
+| HD-D005 | 2026-12-05 | Use existing free private Sites preview, public GitHub source and existing standard CI. This fulfills access without reopening the disabled/blocked Pages route. | Code/assets are public subject to approved licenses; preview keeps its current audience. No raw private references/identifiers, billing changes, paid assets or new sign-in requirements. |
+| HD-D006 | 2026-12-05 | Keep a single asset provenance path and acceptance record; stage changes as reversible PRs. | The catalog and notices cover redistributed assets. Exact CI/captures, runtime limits and evidence are written in the progress log. Routine edits continue without separate approval; milestone review, deployment audience and scope boundaries still apply. |
