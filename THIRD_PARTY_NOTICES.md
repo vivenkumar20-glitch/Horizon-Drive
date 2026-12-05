@@ -17,3 +17,5 @@ The distinct roadside broadleaf is CommonTree_2 by Quaternius, released under CC
 ### Greenvale meadow ground
 
 [Meadow Ground](https://tevy.dev/materials/meadow-ground), tevy, CC0 1.0. Uses the pinned v1 1K color map at its authored 2 m repeat. Converted from KTX2 to an albedo-adjusted JPEG; provenance is in the approved asset manifest.
+
+The trial trees use tevy’s [Grey Alder](https://tevy.dev/models/grey-alder), CC0 1.0, v1 LOD2 geometry and textures converted to Godot-compatible formats. Source checksum is pinned in the asset manifest.

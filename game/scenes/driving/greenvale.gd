@@ -216,12 +216,12 @@ func build_route() -> void:
 	meadow.set_shader_parameter("turf", GRASS if art_baseline else preload("res://assets/textures/greenvale-meadow.jpg"))
 	if not art_baseline:
 		meadow.set_shader_parameter("turf_repeat_ratio", 2.0)
-		meadow.set_shader_parameter("meadow_color", Color(0.78, 0.86, 0.63, 1.0))
+		meadow.set_shader_parameter("meadow_color", Color(0.73, 0.78, 0.66, 1.0))
 		meadow.set_shader_parameter("turf_green_center", 0.30)
 	meadow.set_shader_parameter("aggregate", ASPHALT)
 	if not prior_field_detail_test:
-		meadow.set_shader_parameter("dry_field", Vector3(1.22, 1.04, 0.71) if art_baseline else Vector3(1.19, 1.05, 0.75))
-		meadow.set_shader_parameter("green_field", Vector3(0.78, 1.10, 0.85) if art_baseline else Vector3(0.84, 1.02, 0.83))
+		meadow.set_shader_parameter("dry_field", Vector3(1.22, 1.04, 0.71) if art_baseline else Vector3(1.19, 1.03, 0.82))
+		meadow.set_shader_parameter("green_field", Vector3(0.78, 1.10, 0.85) if art_baseline else Vector3(0.99, 1.02, 0.91))
 	var edges := PackedFloat32Array([-110, -55, -30, -15, -3.6, 3.6, 15, 30, 55, 110])
 	for i in range(edges.size() - 1):
 		if edges[i] * edges[i + 1] > 0:
@@ -609,8 +609,8 @@ func build_roadside_grass() -> void:
 						# Keep the same roots and varying patch spacing. Give visible
 						# clusters behind the rail taller profiles and a fuller base.
 						var verge_weight := smoothstep(10.0, 29.0, station) * (1.0 - smoothstep(250.0, 270.0, station))
-						height *= 1.0 + verge_weight * 0.35
-						footprint *= 1.0 + verge_weight * 0.17
+						height *= 1.0 + verge_weight * 0.16
+						footprint *= 1.0 + verge_weight * 0.06
 					var basis := Basis(Vector3.UP, rng.randf_range(-PI, PI)).scaled(Vector3(footprint, height, footprint))
 					grass.append(Transform3D(basis, position_on_route(station, side * offset)))
 				# A few quieter details beyond the shoulder carry the patch into the field.
@@ -724,15 +724,20 @@ func build_slope_vegetation() -> void:
 	var mature_trees := [Vector3(72, 21, 8.1), Vector3(184, 24, 8.7), Vector3(278, 16, 9.2),
 			Vector3(294, 25, 8.6), Vector3(405, 22, 8.9), Vector3(486, 25, 8.3)]
 	if not art_baseline:
-		mature_trees[0] = Vector3(72, -9.0, 9.1)
-		mature_trees[1] = Vector3(169, -11.4, 9.3)
-		mature_trees[2] = Vector3(249, 10.5, 9.4)
-	for planting: Vector3 in mature_trees:
+		mature_trees[0] = Vector3(82, -13.1, 9.3)
+		mature_trees[1] = Vector3(164, -12.7, 8.7)
+		mature_trees[2] = Vector3(258, 16.5, 8.2)
+	for slot in range(mature_trees.size()):
+		var planting: Vector3 = mature_trees[slot]
+		var detailed_verge := not art_baseline and slot < 3
 		var tree := Node3D.new()
 		add_child(tree)
 		tree.position = position_on_route(planting.x, planting.y)
 		tree.rotation.y = rng.randf_range(-PI, PI)
-		fit_model(BROADLEAF, tree, planting.z, true)
+		# Replace, never add, three showcased trees. Fine leaf silhouettes
+		# at 1,980 LOD2 triangles, versus the previous 5,625 per tree.
+		var model := preload("res://assets/vegetation/greenvale-grey-alder.glb") if detailed_verge else BROADLEAF
+		fit_model(model, tree, planting.z, not detailed_verge)
 		for node in tree.find_children("*", "MeshInstance3D", true, false):
 			(node as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 

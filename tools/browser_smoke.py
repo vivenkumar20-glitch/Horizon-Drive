@@ -116,8 +116,8 @@ try:
             assert metrics["preset"] == "Full resolution" and metrics["scale"] == 1.0, metrics
             def frame_sample():
                 probe.evaluate("window.hdSamples = []; window.hdCollect = true")
-                probe.wait_for_function("window.hdSamples.length >= 24", timeout=75000)
-                samples = sorted(probe.evaluate("window.hdCollect = false; window.hdSamples.slice(0, 24)"))
+                probe.wait_for_function("window.hdSamples.length >= 25", timeout=75000)
+                samples = sorted(probe.evaluate("window.hdCollect = false; window.hdSamples.slice(1, 25)"))
                 assert len(samples) == 24, (profile, len(samples))
                 return {"frames": len(samples), "median_ms": round(samples[len(samples)//2], 2),
                         "p95_ms": round(samples[int(0.95 * (len(samples)-1))], 2),
@@ -146,6 +146,8 @@ try:
 
         import json
         perf = {profile: render_probe(profile) for profile in ("baseline", "optimized")}
+        # Repeat in reverse order to detect first/second-run heat or host bias.
+        perf["reverse_order_62m"] = {profile: render_probe(profile) for profile in ("optimized", "baseline")}
         assert perf["baseline"]["scale"] == 1.0 and perf["optimized"]["scale"] == 1.0, perf
         for station in (150, 245):
             perf[str(station)] = {profile: render_probe(profile, station, timed=False) for profile in ("baseline", "optimized")}

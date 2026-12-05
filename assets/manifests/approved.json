@@ -374,5 +374,27 @@
         "bytes": 330441
       }
     ]
+  },
+  {
+    "id": "greenvale-grey-alder",
+    "author": "tevy",
+    "source": "https://tevy.dev/models/grey-alder",
+    "license": "CC0-1.0",
+    "conversion": "Pinned v1 LOD2, 1,980 triangles. Expanded meshopt and normalized vertex attributes and converted embedded Basis textures to PNG for Godot compatibility. Original bark and leaf geometry retained; placed at rooted 8–9 m heights.",
+    "files": [
+      {
+        "path": "game/assets/vegetation/greenvale-grey-alder.glb",
+        "url": "https://tevy.dev/models/grey-alder/v1/lod2.glb",
+        "sha256": "e627f7018348f6c0b7737495ab5039215c5606849e92261720c56d8b1a72e5e2",
+        "bytes": 393364
+      }
+    ],
+    "upstream": [
+      {
+        "url": "https://tevy.dev/models/grey-alder/v1/lod2.glb",
+        "sha256": "22410fa40b92158cb49cc7558e4114211626c02141ca3d4f58980093e0159422",
+        "bytes": 139808
+      }
+    ]
   }
 ]
