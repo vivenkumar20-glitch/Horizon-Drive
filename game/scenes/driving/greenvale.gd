@@ -39,6 +39,9 @@ var route_progress := ProgressBar.new()
 var minimap: MinimapHud
 var minimap_baseline := false
 var minimap_perf := false
+var render_budget_baseline := false
+var render_budget_perf := false
+var directional_shadow_size := 4096
 var drive_paused := false
 var rail_finishes: Dictionary = {}
 var scenery_distance := preload("res://scenes/driving/scenery_distance.gd").new()
@@ -67,6 +70,13 @@ func _ready() -> void:
 	sedan_baseline = "--vehicle-baseline" in OS.get_cmdline_user_args()
 	minimap_baseline = "--minimap-baseline" in OS.get_cmdline_user_args()
 	minimap_perf = "--minimap-perf" in OS.get_cmdline_user_args()
+	render_budget_baseline = "--render-budget-baseline" in OS.get_cmdline_user_args()
+	render_budget_perf = "--render-budget-perf" in OS.get_cmdline_user_args()
+	scenery_distance.skip_unchanged_uploads = not render_budget_baseline
+	# Reduce the sun's off-screen depth texture, not the screen's render size.
+	if OS.has_feature("web") and not render_budget_baseline:
+		directional_shadow_size = 2048
+		RenderingServer.directional_shadow_atlas_set_size(directional_shadow_size, true)
 	if OS.has_feature("web"):
 		var preferences := ConfigFile.new()
 		if preferences.load("user://graphics.cfg") == OK:
@@ -90,7 +100,7 @@ func _ready() -> void:
 		distance_m = 62.0
 	elif "--horizon-perf" in OS.get_cmdline_user_args():
 		distance_m = 465.0
-	elif "--draw-distance-perf" in OS.get_cmdline_user_args() or "--asphalt-perf" in OS.get_cmdline_user_args() or "--vehicle-perf" in OS.get_cmdline_user_args() or minimap_perf:
+	elif "--draw-distance-perf" in OS.get_cmdline_user_args() or "--asphalt-perf" in OS.get_cmdline_user_args() or "--vehicle-perf" in OS.get_cmdline_user_args() or minimap_perf or render_budget_perf:
 		distance_m = 62.0
 	update_rail_shadow_budget()
 	update_pose(1.0)
@@ -110,6 +120,8 @@ func _ready() -> void:
 		print("HD_VEHICLE_PERF %.2f" % get_viewport().scaling_3d_scale)
 	elif minimap_perf:
 		print("HD_MINIMAP_PERF %.2f" % get_viewport().scaling_3d_scale)
+	elif render_budget_perf:
+		print("HD_RENDER_BUDGET %.2f %d" % [get_viewport().scaling_3d_scale, directional_shadow_size])
 	if "--verify" in OS.get_cmdline_user_args():
 		verify_drive()
 
@@ -190,7 +202,10 @@ func tangent(d: float) -> Vector3:
 func position_on_route(d: float, offset: float) -> Vector3:
 	# Negative stations belong only to the mesh behind the chase camera.
 	var station := maxf(d, 0.0)
-	var direction := tangent(station)
+	return position_with_tangent(d, offset, tangent(station))
+
+func position_with_tangent(d: float, offset: float, direction: Vector3) -> Vector3:
+	var station := maxf(d, 0.0)
 	var p := road.sample_baked(station) + direction * minf(d, 0.0)
 	p += direction.cross(Vector3.UP).normalized() * offset
 	var field := maxf(absf(offset) - 3.6, 0.0)
@@ -215,6 +230,10 @@ func draw_strip(left: float, right: float, lift: float, material: Material, repe
 			surface.add_vertex(position_on_route(corner.y, corner.x) + Vector3.UP * lift)
 	var strip := MeshInstance3D.new()
 	strip.mesh = surface.commit()
+	# Flat road, paint and meadow strips receive shadows, but need not be
+	# rendered back into the shadow atlas. Cars, plants and rails still cast.
+	if not render_budget_baseline:
+		strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(strip)
 
 func fit_model(scene: PackedScene, parent: Node3D, height: float, muted_broadleaf := false) -> void:
@@ -966,20 +985,21 @@ func advance(dt: float, gas: bool, brake: bool, steer: float) -> void:
 		speed = 0.0
 
 func update_pose(dt: float) -> void:
-	car.position = position_on_route(distance_m, lateral) + Vector3.UP * 0.06
-	var heading := tangent(distance_m).rotated(Vector3.UP, -steering)
+	var forward := tangent(distance_m)
+	car.position = position_with_tangent(distance_m, lateral, forward) + Vector3.UP * 0.06
+	var heading := forward.rotated(Vector3.UP, -steering)
 	car.look_at(car.position + heading, Vector3.UP)
 	for wheel in wheels:
 		wheel.rotate_object_local(Vector3.RIGHT, -speed * dt / wheel_radius)
-	var eye := car.position - tangent(distance_m) * 6.3 + Vector3.UP * 3.0
+	var eye := car.position - forward * 6.3 + Vector3.UP * 3.0
 	camera.position = camera.position.lerp(eye, minf(1, dt * 7))
-	camera.look_at(car.position + tangent(distance_m) * 4.7 + Vector3.UP * 0.8)
+	camera.look_at(car.position + forward * 4.7 + Vector3.UP * 0.8)
 	if not prior_draw_distance_test:
 		scenery_distance.update(camera.position)
 	readout.text = "Arrived · Drive to restart" if finished else "%d km/h   ·   %d m" % [roundi(speed * 3.6), int(distance_m)]
 	route_progress.value = distance_m
 	if minimap != null:
-		minimap.set_pose(distance_m, lateral, steering, car.position, tangent(distance_m), minimap_perf)
+		minimap.set_pose(distance_m, lateral, steering, car.position, forward, minimap_perf)
 
 func reset_drive() -> void:
 	distance_m = 0

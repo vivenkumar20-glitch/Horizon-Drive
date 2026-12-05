@@ -10,8 +10,9 @@ class DetailBatch:
 	var radius: float
 	var end: float
 	var previous_zone := -2
+	var applied_scales := PackedFloat32Array()
 
-	func update(eye: Vector3) -> void:
+	func update(eye: Vector3, skip_unchanged: bool) -> void:
 		var d := center.distance_to(eye)
 		var zone := 0
 		if d + radius < end - 10.0:
@@ -25,21 +26,30 @@ class DetailBatch:
 		if zone == 1:
 			mesh.visible_instance_count = 0
 			return
-		mesh.visible_instance_count = -1
+		if mesh.visible_instance_count != -1:
+			mesh.visible_instance_count = -1
 		for i in roots.size():
 			var pose := roots[i]
 			var weight := 1.0 - smoothstep(end - 10.0, end, eye.distance_to(pose.origin))
-			pose.basis = pose.basis.scaled(Vector3.ONE * maxf(weight, 0.001))
+			var scale := maxf(weight, 0.001)
+			# Interior plants remain at 1.0 and need no GPU buffer upload.
+			if skip_unchanged and scale == applied_scales[i]:
+				continue
+			applied_scales[i] = scale
+			pose.basis = pose.basis.scaled(Vector3.ONE * scale)
 			mesh.set_instance_transform(i, pose * child)
 
 var details: Array[DetailBatch] = []
 var cards: Dictionary = {}
 var last_eye := Vector3.INF
+var skip_unchanged_uploads := true
 
 func register(group: MultiMeshInstance3D, roots: Array[Transform3D], child: Transform3D, cutoff: float) -> void:
 	var entry := DetailBatch.new()
 	entry.mesh = group.multimesh
 	entry.roots = roots
+	entry.applied_scales.resize(roots.size())
+	entry.applied_scales.fill(1.0)
 	entry.child = child
 	entry.end = cutoff
 	var bounds := entry.mesh.get_aabb()
@@ -55,7 +65,7 @@ func update(eye: Vector3) -> void:
 		return
 	last_eye = eye
 	for entry in details:
-		entry.update(eye)
+		entry.update(eye, skip_unchanged_uploads)
 
 func collect(texture: Texture2D, poses: Array[Transform3D], box: AABB, near_end: float, far_end: float) -> void:
 	if not cards.has(texture):

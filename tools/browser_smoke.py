@@ -98,33 +98,49 @@ try:
                 html = response.text()
                 needle = '"args":[]'
                 assert html.count(needle) == 1
-                args = ["--", "--minimap-perf"]
+                args = ["--", "--render-budget-perf"]
                 if profile == "baseline":
-                    args.append("--minimap-baseline")
+                    args.append("--render-budget-baseline")
                 html = html.replace(needle, '"args":' + json.dumps(args))
                 route.fulfill(response=response, body=html)
             probe.route(url, inject_profile)
-            with probe.expect_console_message(predicate=lambda m: m.text.startswith("HD_MINIMAP_PERF "), timeout=60000) as signal:
+            with probe.expect_console_message(predicate=lambda m: m.text.startswith("HD_RENDER_BUDGET "), timeout=60000) as signal:
                 probe.goto(url)
-            scale = float(signal.value.text.rsplit(" ", 1)[1])
-            # Slow software rendering can take several hundred ms per frame.
-            # Wait for a matched number of steady samples, not a 4-second wall clock.
+            _, scale_arg, shadow_arg = signal.value.text.split()
+            scale, shadow_size = float(scale_arg), int(shadow_arg)
+            def frame_sample():
+                probe.evaluate("window.hdSamples = []; window.hdCollect = true")
+                probe.wait_for_function("window.hdSamples.length >= 24", timeout=75000)
+                samples = sorted(probe.evaluate("window.hdCollect = false; window.hdSamples.slice(0, 24)"))
+                assert len(samples) == 24, (profile, len(samples))
+                return {"frames": len(samples), "median_ms": round(samples[len(samples)//2], 2),
+                        "p95_ms": round(samples[int(0.95 * (len(samples)-1))], 2),
+                        "over_33ms_pct": round(100 * sum(s > 33.5 for s in samples) / len(samples), 1)}
+
+            # A fixed station gives a matched visual check and isolates rendering.
             probe.wait_for_timeout(2400)
-            probe.evaluate("window.hdCollect = true")
-            probe.wait_for_function("window.hdSamples.length >= 24", timeout=75000)
-            samples = sorted(probe.evaluate("window.hdCollect = false; window.hdSamples.slice(0, 24)"))
+            parked = frame_sample()
             probe.screenshot(path=root / f"build/greenvale-high-dpi-{profile}.png")
+            # Also drive both variants starting at the same bend approach. This
+            # exercises moving camera, minimap and vegetation updates on both.
+            box = probe.locator("canvas").bounding_box()
+            s = min(box["width"] / 800, box["height"] / 450)
+            x = box["x"] + (box["width"] - 800 * s) / 2 + 730 * s
+            y = box["y"] + (box["height"] - 450 * s) / 2 + 405 * s
+            touch_monitor = probe.context.new_cdp_session(probe)
+            with probe.expect_console_message(predicate=lambda m: m.text == "HD_MOVING", timeout=30000):
+                touch_monitor.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y, "id": 1}]})
+            driving = frame_sample()
+            touch_monitor.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
             probe.close()
-            assert len(samples) >= 8, (profile, len(samples))
-            return {"scale": scale, "frames": len(samples), "median_ms": round(samples[len(samples)//2], 2),
-                    "p95_ms": round(samples[int(0.95 * (len(samples)-1))], 2),
-                    "over_33ms_pct": round(100 * sum(s > 33.5 for s in samples) / len(samples), 1)}
+            return {"scale": scale, "shadow_size": shadow_size, **parked, "driving": driving}
 
         import json
         perf = {profile: render_probe(profile) for profile in ("baseline", "optimized")}
         assert perf["baseline"]["scale"] == 1.0 and perf["optimized"]["scale"] == 1.0, perf
+        assert (perf["baseline"]["shadow_size"], perf["optimized"]["shadow_size"]) == (4096, 2048), perf
         (root / "build/greenvale-frame-pacing.json").write_text(json.dumps(perf, indent=2) + "\n")
-        print("Greenvale full-screen baseline vs minimap redraw, full-resolution SwiftShader frame timings (not a real-phone benchmark)", perf)
+        print("Greenvale full-screen original vs lean shadow pass, full-resolution SwiftShader frame timings (not a real-phone benchmark)", perf)
         browser.close()
 finally:
     server.shutdown()
