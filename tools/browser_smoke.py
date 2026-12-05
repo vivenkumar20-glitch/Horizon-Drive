@@ -100,7 +100,7 @@ try:
                 assert html.count(needle) == 1
                 args = ["--", f"--art-station={station}"]
                 if profile == "baseline":
-                    args.append("--composition-baseline")
+                    args.append("--lighting-baseline")
                 html = html.replace(needle, '"args":' + json.dumps(args))
                 route.fulfill(response=response, body=html)
             probe.route(url, inject_profile)
@@ -115,8 +115,9 @@ try:
             metrics["browser_observed_ready_ms"] = probe.evaluate("performance.now()")
             assert metrics["preset"] == "Full resolution" and metrics["scale"] == 1.0, metrics
             assert metrics["vehicle_contact"] and metrics["vehicle_paint_tuned"], metrics
-            assert metrics["daylight_contrast"] == (profile == "optimized"), metrics
-            assert metrics["field_wall_sections"] == (15 if profile == "optimized" else 0), metrics
+            assert metrics["daylight_contrast"], metrics
+            assert metrics["directional_lighting"] == (profile == "optimized"), metrics
+            assert metrics["field_wall_sections"] == 15, metrics
             def frame_sample():
                 probe.evaluate("window.hdSamples = []; window.hdCollect = true")
                 probe.wait_for_function("window.hdSamples.length >= 25", timeout=75000)
@@ -158,7 +159,7 @@ try:
         assert perf["baseline"]["viewport_texture"] == perf["optimized"]["viewport_texture"], perf
         assert perf["baseline"]["atlas"] == perf["optimized"]["atlas"], perf
         (root / "build/greenvale-frame-pacing.json").write_text(json.dumps(perf, indent=2) + "\n")
-        print("Greenvale full-screen v28 versus countryside composition bundle, full-resolution SwiftShader frame timings (not a real-phone benchmark)", perf)
+        print("Greenvale v29 versus directional daylight, full-resolution SwiftShader frame timings (not a real-phone benchmark)", perf)
         browser.close()
 finally:
     server.shutdown()
