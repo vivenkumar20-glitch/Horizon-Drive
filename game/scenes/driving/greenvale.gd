@@ -42,6 +42,7 @@ var minimap_perf := false
 var render_budget_baseline := false
 var render_budget_perf := false
 var art_baseline := false
+var art_foliage_trial := false
 var art_station := -1.0
 var directional_shadow_size := 4096
 var drive_paused := false
@@ -75,6 +76,7 @@ func _ready() -> void:
 	render_budget_baseline = "--render-budget-baseline" in OS.get_cmdline_user_args()
 	render_budget_perf = "--render-budget-perf" in OS.get_cmdline_user_args()
 	art_baseline = "--art-baseline" in OS.get_cmdline_user_args()
+	art_foliage_trial = "--art-foliage-trial" in OS.get_cmdline_user_args() and not art_baseline
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--art-station="):
 			art_station = clampf(arg.get_slice("=", 1).to_float(), 0.0, LENGTH)
@@ -213,7 +215,11 @@ func build_route() -> void:
 	draw_strip(-0.055, 0.055, 0.025, paint, 1.0, true)
 	var meadow := ShaderMaterial.new()
 	meadow.shader = preload("res://scenes/driving/meadow.gdshader")
-	meadow.set_shader_parameter("turf", GRASS if art_baseline else preload("res://assets/textures/greenvale-meadow.jpg"))
+	if art_baseline:
+		meadow.set_shader_parameter("turf", GRASS)
+	else:
+		meadow.set_shader_parameter("turf_art", preload("res://assets/textures/greenvale-meadow.jpg"))
+		meadow.set_shader_parameter("use_art_turf", true)
 	if not art_baseline:
 		meadow.set_shader_parameter("turf_repeat_ratio", 2.0)
 		meadow.set_shader_parameter("meadow_color", Color(0.73, 0.78, 0.66, 1.0))
@@ -605,7 +611,7 @@ func build_roadside_grass() -> void:
 						continue
 					var footprint := rng.randf_range(1.33, 1.88)
 					var height := rng.randf_range(0.78, 1.43)
-					if not art_baseline and station >= 10.0 and station <= 270.0:
+					if art_foliage_trial and station >= 10.0 and station <= 270.0:
 						# Keep the same roots and varying patch spacing. Give visible
 						# clusters behind the rail taller profiles and a fuller base.
 						var verge_weight := smoothstep(10.0, 29.0, station) * (1.0 - smoothstep(250.0, 270.0, station))
@@ -723,13 +729,13 @@ func build_slope_vegetation() -> void:
 	# farm vista open and place the next large crown where the road turns.
 	var mature_trees := [Vector3(72, 21, 8.1), Vector3(184, 24, 8.7), Vector3(278, 16, 9.2),
 			Vector3(294, 25, 8.6), Vector3(405, 22, 8.9), Vector3(486, 25, 8.3)]
-	if not art_baseline:
+	if art_foliage_trial:
 		mature_trees[0] = Vector3(82, -13.1, 9.3)
 		mature_trees[1] = Vector3(164, -12.7, 8.7)
 		mature_trees[2] = Vector3(258, 16.5, 8.2)
 	for slot in range(mature_trees.size()):
 		var planting: Vector3 = mature_trees[slot]
-		var detailed_verge := not art_baseline and slot < 3
+		var detailed_verge := art_foliage_trial and slot < 3
 		var tree := Node3D.new()
 		add_child(tree)
 		tree.position = position_on_route(planting.x, planting.y)

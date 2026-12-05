@@ -101,6 +101,8 @@ try:
                 args = ["--", f"--art-station={station}"]
                 if profile == "baseline":
                     args.append("--art-baseline")
+                elif profile == "foliage_trial":
+                    args.append("--art-foliage-trial")
                 html = html.replace(needle, '"args":' + json.dumps(args))
                 route.fulfill(response=response, body=html)
             probe.route(url, inject_profile)
@@ -149,6 +151,7 @@ try:
         # Repeat in reverse order to detect first/second-run heat or host bias.
         perf["reverse_order_62m"] = {profile: render_probe(profile) for profile in ("optimized", "baseline")}
         assert perf["baseline"]["scale"] == 1.0 and perf["optimized"]["scale"] == 1.0, perf
+        perf["foliage_trial_62m"] = render_probe("foliage_trial")
         for station in (150, 245):
             perf[str(station)] = {profile: render_probe(profile, station, timed=False) for profile in ("baseline", "optimized")}
         assert perf["baseline"]["canvas"] == perf["optimized"]["canvas"], perf

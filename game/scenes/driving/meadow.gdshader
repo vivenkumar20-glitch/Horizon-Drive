@@ -2,6 +2,9 @@ shader_type spatial;
 render_mode diffuse_lambert, specular_disabled;
 
 uniform sampler2D turf : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+// Trilinear sampling bounds field cost; road and gravel stay anisotropic.
+uniform sampler2D turf_art : source_color, filter_linear_mipmap, repeat_enable;
+uniform bool use_art_turf = false;
 uniform sampler2D aggregate : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec4 meadow_color : source_color = vec4(0.65, 0.75, 0.55, 1.0);
 
@@ -13,7 +16,12 @@ uniform vec3 green_field = vec3(0.91, 1.07, 0.93);
 
 void fragment() {
 	vec2 meters = UV * 4.0;
-	vec3 grass = texture(turf, UV * turf_repeat_ratio).rgb;
+	vec3 grass;
+	if (use_art_turf) {
+		grass = texture(turf_art, UV * turf_repeat_ratio).rgb;
+	} else {
+		grass = texture(turf, UV).rgb;
+	}
 	float edge = abs(meters.x) - 3.6;
 	// Broad, low-contrast patches break up the repeating turf without new texture reads.
 	float field_patch = 0.5 + 0.5 * sin(meters.x * 0.058 + sin(meters.y * 0.083) * 1.8) * sin(meters.y * 0.031 + meters.x * 0.023);
