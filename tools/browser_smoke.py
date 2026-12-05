@@ -100,9 +100,7 @@ try:
                 assert html.count(needle) == 1
                 args = ["--", f"--art-station={station}"]
                 if profile == "baseline":
-                    args.append("--art-baseline")
-                elif profile == "foliage_trial":
-                    args.append("--art-foliage-trial")
+                    args.append("--contact-baseline")
                 html = html.replace(needle, '"args":' + json.dumps(args))
                 route.fulfill(response=response, body=html)
             probe.route(url, inject_profile)
@@ -116,6 +114,7 @@ try:
             }""")
             metrics["browser_observed_ready_ms"] = probe.evaluate("performance.now()")
             assert metrics["preset"] == "Full resolution" and metrics["scale"] == 1.0, metrics
+            assert metrics["vehicle_contact"] == metrics["vehicle_paint_tuned"] == (profile == "optimized"), metrics
             def frame_sample():
                 probe.evaluate("window.hdSamples = []; window.hdCollect = true")
                 probe.wait_for_function("window.hdSamples.length >= 25", timeout=75000)
@@ -128,7 +127,7 @@ try:
             # A fixed station gives a matched visual check and isolates rendering.
             probe.wait_for_timeout(2400)
             parked = frame_sample() if timed else {}
-            probe.screenshot(path=root / f"build/greenvale-art-{station:03d}-{profile}.png")
+            probe.screenshot(path=root / f"build/greenvale-contact-{station:03d}-{profile}.png")
             if not timed:
                 probe.close()
                 return metrics
@@ -151,14 +150,13 @@ try:
         # Repeat in reverse order to detect first/second-run heat or host bias.
         perf["reverse_order_62m"] = {profile: render_probe(profile) for profile in ("optimized", "baseline")}
         assert perf["baseline"]["scale"] == 1.0 and perf["optimized"]["scale"] == 1.0, perf
-        perf["foliage_trial_62m"] = render_probe("foliage_trial")
-        for station in (150, 245):
+        for station in (0, 150, 300, 450):
             perf[str(station)] = {profile: render_probe(profile, station, timed=False) for profile in ("baseline", "optimized")}
         assert perf["baseline"]["canvas"] == perf["optimized"]["canvas"], perf
         assert perf["baseline"]["viewport_texture"] == perf["optimized"]["viewport_texture"], perf
         assert perf["baseline"]["atlas"] == perf["optimized"]["atlas"], perf
         (root / "build/greenvale-frame-pacing.json").write_text(json.dumps(perf, indent=2) + "\n")
-        print("Greenvale full-screen v26 versus countryside art pass, full-resolution SwiftShader frame timings (not a real-phone benchmark)", perf)
+        print("Greenvale full-screen v27 versus Carrera grounding, full-resolution SwiftShader frame timings (not a real-phone benchmark)", perf)
         browser.close()
 finally:
     server.shutdown()

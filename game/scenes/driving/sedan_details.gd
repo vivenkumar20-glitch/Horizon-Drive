@@ -3,8 +3,9 @@ extends Node3D
 var lens := ShaderMaterial.new()
 var braking := false
 var carrera_lens: StandardMaterial3D
+var carrera_paint: StandardMaterial3D
 
-func attach(sedan: Node3D, carrera := false) -> void:
+func attach(sedan: Node3D, carrera := false, tune_paint := true) -> void:
 	sedan.add_child(self)
 	if carrera:
 		var car_lamps := sedan.find_child("CarreraBrakeLenses", true, false) as MeshInstance3D
@@ -15,6 +16,8 @@ func attach(sedan: Node3D, carrera := false) -> void:
 			carrera_lens.emission = Color("#ff3829")
 			carrera_lens.emission_energy_multiplier = 1.65
 			car_lamps.material_override = carrera_lens
+		if tune_paint:
+			tune_carrera_paint(sedan)
 		add_plate(Vector3(0, 0.50, 2.230))
 		return
 	var body := sedan.find_child("Coachwork", true, false) as MeshInstance3D
@@ -35,6 +38,21 @@ func attach(sedan: Node3D, carrera := false) -> void:
 				body.set_surface_override_material(surface, finish)
 
 	add_plate(Vector3(0, 0.54, 2.483))
+
+func tune_carrera_paint(sedan: Node3D) -> void:
+	var shell := sedan.find_child("Coachwork", true, false) as MeshInstance3D
+	if shell == null or shell.mesh == null:
+		return
+	for surface in shell.mesh.get_surface_count():
+		var original := shell.get_active_material(surface) as StandardMaterial3D
+		if original == null or original.resource_name != "paint":
+			continue
+		# Pull back clipped highlights while retaining the owner's neutral white.
+		carrera_paint = original.duplicate() as StandardMaterial3D
+		carrera_paint.albedo_color *= Color(0.91, 0.92, 0.93, 1.0)
+		carrera_paint.roughness = 0.42
+		carrera_paint.metallic_specular = 0.40
+		shell.set_surface_override_material(surface, carrera_paint)
 
 func add_plate(mount: Vector3) -> void:
 	var face := QuadMesh.new()

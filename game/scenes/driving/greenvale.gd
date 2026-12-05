@@ -26,6 +26,10 @@ var wheel_radius := 0.337
 var sedan_baseline := false
 var car := Node3D.new()
 var rear_detail := preload("res://scenes/driving/sedan_details.gd").new()
+var contact_baseline := false
+var contact_mark: MeshInstance3D
+var contact_material: ShaderMaterial
+var contact_strength := -1.0
 var camera := Camera3D.new()
 var hud := CanvasLayer.new()
 var readout := Label.new()
@@ -71,6 +75,7 @@ func _ready() -> void:
 	prior_draw_distance_test = "--draw-distance-baseline" in OS.get_cmdline_user_args()
 	prior_asphalt_test = "--asphalt-baseline" in OS.get_cmdline_user_args()
 	sedan_baseline = "--vehicle-baseline" in OS.get_cmdline_user_args()
+	contact_baseline = "--contact-baseline" in OS.get_cmdline_user_args()
 	minimap_baseline = "--minimap-baseline" in OS.get_cmdline_user_args()
 	minimap_perf = "--minimap-perf" in OS.get_cmdline_user_args()
 	render_budget_baseline = "--render-budget-baseline" in OS.get_cmdline_user_args()
@@ -97,7 +102,9 @@ func _ready() -> void:
 	car.add_child(sedan)
 	# The camera target sits 6 cm above the surface. Keep tire contact at road height.
 	sedan.position.y = -0.06
-	rear_detail.attach(sedan, not sedan_baseline)
+	rear_detail.attach(sedan, not sedan_baseline, not contact_baseline)
+	if not sedan_baseline and not contact_baseline:
+		build_vehicle_contact()
 	for wheel in car.find_children("wheel-*", "Node3D", true, false):
 		wheels.append(wheel)
 	add_child(camera)
@@ -151,7 +158,9 @@ func report_art_capture() -> void:
 		"primitives": Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
 		"texture_bytes_reported": Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED),
 		"atlas": directional_shadow_size,
-		"station": art_station
+		"station": art_station,
+		"vehicle_contact": contact_mark != null,
+		"vehicle_paint_tuned": rear_detail.carrera_paint != null
 	}))
 
 func apply_web_render_scale() -> void:
@@ -1044,11 +1053,61 @@ func advance(dt: float, gas: bool, brake: bool, steer: float) -> void:
 		print("HD_ARRIVED_500M")
 		speed = 0.0
 
+func build_vehicle_contact() -> void:
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(2.55, 5.15)
+	contact_material = ShaderMaterial.new()
+	contact_material.shader = preload("res://scenes/driving/vehicle_contact.gdshader")
+	contact_mark = MeshInstance3D.new()
+	contact_mark.name = "CarreraGroundContact"
+	contact_mark.mesh = plane
+	contact_mark.material_override = contact_material
+	contact_mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(contact_mark)
+
+func update_vehicle_contact(forward: Vector3, heading: Vector3) -> void:
+	if contact_mark == null:
+		return
+	var strength := 1.0 - smoothstep(2.45, 3.55, absf(lateral))
+	contact_mark.visible = strength > 0.001
+	if not contact_mark.visible:
+		return
+	var across := forward.cross(Vector3.UP).normalized()
+	var road_normal := across.cross(forward).normalized()
+	var ground_forward := heading.slide(road_normal).normalized()
+	var road_center := car.position - Vector3.UP * 0.06
+	var contact_origin := road_center + road_normal * 0.031 - ground_forward * 0.11
+	contact_mark.transform = Transform3D(Basis.looking_at(ground_forward, road_normal), contact_origin)
+	if absf(contact_strength - strength) > 0.01:
+		contact_strength = strength
+		contact_material.set_shader_parameter("strength", strength)
+
+func verify_vehicle_contact() -> bool:
+	for station in [0.0, 62.0, 150.0, 245.0, 475.0, LENGTH]:
+		distance_m = station
+		lateral = 1.7
+		steering = 0.37
+		update_pose(1.0)
+		var direction := tangent(station)
+		var normal := direction.cross(Vector3.UP).normalized().cross(direction).normalized()
+		var road_center := car.position - Vector3.UP * 0.06
+		if not contact_mark.visible or contact_mark.transform.basis.y.dot(normal) < 0.999:
+			return false
+		if absf((contact_mark.position - road_center).dot(normal) - 0.031) > 0.002:
+			return false
+	distance_m = 149.0
+	lateral = 4.8
+	update_pose(1.0)
+	var fades_off_the_road := not contact_mark.visible
+	reset_drive()
+	return fades_off_the_road and contact_mark.visible
+
 func update_pose(dt: float) -> void:
 	var forward := tangent(distance_m)
 	car.position = position_with_tangent(distance_m, lateral, forward) + Vector3.UP * 0.06
 	var heading := forward.rotated(Vector3.UP, -steering)
 	car.look_at(car.position + heading, Vector3.UP)
+	update_vehicle_contact(forward, heading)
 	for wheel in wheels:
 		wheel.rotate_object_local(Vector3.RIGHT, -speed * dt / wheel_radius)
 	var eye := car.position - forward * 6.3 + Vector3.UP * 3.0
@@ -1139,6 +1198,12 @@ func verify_drive() -> void:
 			get_tree().quit(1)
 			return
 		print("HD_CARRERA_WHEELS_AND_BRAKES_OK")
+	if contact_mark != null:
+		if rear_detail.carrera_paint == null or not verify_vehicle_contact():
+			push_error("Carrera grounding or white paint verification failed")
+			get_tree().quit(1)
+			return
+		print("HD_CARRERA_GROUNDING_OK")
 	if not verify_rail_contact():
 		push_error("Greenvale guardrail collision verification failed")
 		get_tree().quit(1)
