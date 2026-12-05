@@ -22,3 +22,6 @@ The trial trees use tevy’s [Grey Alder](https://tevy.dev/models/grey-alder), C
 ### Greenvale daylight composition
 - [Kloofendal 38d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_38d_partly_cloudy_puresky) by Greg Zaal and Jarod Guest / Poly Haven, CC0 1.0. Composited from a 2K HDR source as a 1024×512 photographic WebP sky, with the solar hotspot suppressed.
 - [Dry-Stone Field Wall](https://tevy.dev/models/stone-wall) by tevy, CC0 1.0. Pinned v1 LOD2 source decompressed and textures normalized for Godot. Exact source and output hashes are in the approved manifest.
+
+### Greenvale first bend
+- [Rock Face 02](https://polyhaven.com/a/rock_face_02) by Dario Barresi and Rico Cilliers / Poly Haven, [CC0 1.0](https://polyhaven.com/license). Original photogrammetry simplified and its maps downsampled for the mobile Web build. Authored scans and exact converted GLB are checksum-pinned in the approved manifest.
