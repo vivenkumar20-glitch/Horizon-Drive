@@ -368,7 +368,7 @@ func build_world() -> void:
 		# Fixed highlight shoulder protects the car and rail. No auto exposure,
 		# saturation boost, or fullscreen contrast/tint overlay.
 		env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-		env.tonemap_white = 1.35
+		env.tonemap_white = 1.72
 		env.tonemap_exposure = 0.98
 		# Keep the first field clear and blend only through the far hills.
 		# Never tint the photo sky with a grey veil.
