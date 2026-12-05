@@ -15,6 +15,22 @@ uniform float turf_green_center = 0.21;
 uniform vec3 dry_field = vec3(1.02, 0.96, 0.85);
 uniform vec3 green_field = vec3(0.91, 1.07, 0.93);
 
+varying vec2 field_weights;
+
+void vertex() {
+	field_weights = vec2(0.0);
+	if (field_layout) {
+		vec2 meters = UV * 4.0;
+		float station = meters.y;
+		float slice_weight = smoothstep(12.0, 30.0, station) * (1.0 - smoothstep(249.0, 273.0, station));
+		float bough = meters.x + 2.4 * sin(station * 0.040);
+		float pasture = smoothstep(11.0, 16.0, bough) * (1.0 - smoothstep(58.0, 70.0, bough));
+		pasture *= smoothstep(49.0, 74.0, station) * (1.0 - smoothstep(187.0, 222.0, station));
+		float hedgebank = smoothstep(12.0, 18.0, -bough) * (1.0 - smoothstep(39.0, 57.0, -bough));
+		field_weights = vec2(pasture, hedgebank) * slice_weight;
+	}
+}
+
 void fragment() {
 	vec2 meters = UV * 4.0;
 	vec3 grass;
@@ -27,16 +43,10 @@ void fragment() {
 	// Broad, low-contrast patches break up the repeating turf without new texture reads.
 	float field_patch = 0.5 + 0.5 * sin(meters.x * 0.058 + sin(meters.y * 0.083) * 1.8) * sin(meters.y * 0.031 + meters.x * 0.023);
 	vec3 field_tint = mix(dry_field, green_field, field_patch);
-	if (field_layout) {
-		float station = meters.y;
-		float slice_weight = smoothstep(12.0, 30.0, station) * (1.0 - smoothstep(249.0, 273.0, station));
-		float bough = meters.x + 2.4 * sin(station * 0.040);
-		float pasture = smoothstep(13.0, 18.0, bough) * (1.0 - smoothstep(61.0, 68.0, bough));
-		pasture *= smoothstep(49.0, 74.0, station) * (1.0 - smoothstep(187.0, 222.0, station));
-		float hedgebank = smoothstep(13.0, 20.0, -bough) * (1.0 - smoothstep(40.0, 57.0, -bough));
-		field_tint *= mix(vec3(1.0), vec3(1.22, 1.11, 0.76), pasture * slice_weight);
-		field_tint *= mix(vec3(1.0), vec3(0.78, 0.86, 0.77), hedgebank * slice_weight);
-	}
+	// Compute low-frequency field masks on strip vertices. Interpolation
+	// preserves broad boundaries without shading each ground pixel twice.
+	field_tint *= mix(vec3(1.0), vec3(1.22, 1.11, 0.76), field_weights.x);
+	field_tint *= mix(vec3(1.0), vec3(0.78, 0.86, 0.77), field_weights.y);
 	// Irregular shorter grass and dry ground transition into the taller model patches.
 	float bank = meters.x * 0.65;
 	float patch = 0.54 + 0.27 * sin(meters.y * 0.17 + sin(bank) * 1.25)
