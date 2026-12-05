@@ -89,7 +89,7 @@ void fragment() {
 		bool first = station_offset.x < (first_root.x + second_root.x) * 0.5;
 		bool late = station_offset.x > (second_root.x + late_root.x) * 0.5;
 		vec2 local = station_offset - (late ? late_root : (first ? first_root : second_root));
-		if (abs(local.x) < 4.5 && abs(local.y) < 4.0) {
+		if (abs(local.x) < (late ? 5.6 : 4.5) && abs(local.y) < (late ? 3.8 : 4.0)) {
 			local.x *= first ? 1.0 : -1.0;
 			// A downslope tongue of litter beside a smaller sheltered pocket.
 			// The existing turf supplies the grain and breaks up the margin.
@@ -97,14 +97,22 @@ void fragment() {
 			float pocket = length((local - vec2(1.5, 0.6)) / vec2(1.45, 1.5));
 			float margin = min(tongue, pocket) + (grass.g - turf_green_center) * 1.2;
 			if (late) {
-				// A thinner upslope seam with an unbroken turf fringe.
-				float skew = local.y + local.x * 0.42;
-				margin = length(vec2(local.x / 2.75, skew / 1.78))
-					+ (grass.g - turf_green_center) * 1.6;
+				// Ground beside the trunk stays open on the road-facing side.
+				// Off-centre contours blend an exposed belt into the uphill tufts.
+				float skew = local.y + local.x * 0.26 + 0.55;
+				float slope = length(vec2((local.x + 0.32) / 4.1, skew / 2.32));
+				float upper = length((local - vec2(1.8, 0.38)) / vec2(2.8, 1.42));
+				margin = min(slope, upper) + (grass.g - turf_green_center) * 1.35;
 			}
 			float exposed = 1.0 - smoothstep(0.47, 1.07, margin);
 			vec3 litter = vec3(0.12, 0.075, 0.041) * (0.55 + 1.2 * grass.g);
-			ALBEDO = mix(ALBEDO, litter, exposed * (late ? 0.68 : 0.86));
+			if (late) {
+				// A shaded contact core, surrounded by warmer soil, not a solid disk.
+				float core = 1.0 - smoothstep(0.28, 1.64, length(local));
+				litter = mix(vec3(0.185, 0.119, 0.070), vec3(0.070, 0.049, 0.032), core)
+					* (0.49 + 1.52 * grass.g);
+			}
+			ALBEDO = mix(ALBEDO, litter, exposed * (late ? 0.92 : 0.86));
 		}
 	}
 	ROUGHNESS = 1.0;

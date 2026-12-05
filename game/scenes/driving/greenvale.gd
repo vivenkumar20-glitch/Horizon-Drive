@@ -34,9 +34,10 @@ var lighting_baseline := false
 const ROOT_TREES := [Vector2(72, 21), Vector2(184, 24)] # station, lateral metres
 const EDGE_TUFTS := [Vector2(-2.4, -1.7), Vector2(-1.8, -2.9), Vector2(0.7, -2.8),
 		Vector2(2.8, 0.5), Vector2(2.2, 1.7)]
-const LATE_ROOT := Vector2(405, 22)
+const LATE_TREE_OLD := Vector2(405.0, 22.0)
+const LATE_ROOT := Vector2(411.0, 18.9)
 const LATE_ROOT_TUFTS := [
-	Vector2(-2.3, -1.6), Vector2(-0.9, -2.6), Vector2(2.2, -1.7), Vector2(2.7, 0.8)
+	Vector2(-2.9, 0.5), Vector2(-1.1, 1.8), Vector2(1.6, 0.8), Vector2(2.4, -1.7)
 ]
 var grounded_trees := true
 var grounded_late_tree := true
@@ -910,23 +911,29 @@ func build_slope_vegetation() -> void:
 	# Frame the close left verge at the first bend. Keep the right-hand
 	# farm vista open and place the next large crown where the road turns.
 	var mature_trees := [Vector3(ROOT_TREES[0].x, ROOT_TREES[0].y, 8.1), Vector3(ROOT_TREES[1].x, ROOT_TREES[1].y, 8.7), Vector3(278, 16, 9.2),
-			Vector3(294, 25, 8.6), Vector3(LATE_ROOT.x, LATE_ROOT.y, 8.9), Vector3(486, 25, 8.3)]
+			Vector3(294, 25, 8.6), Vector3(LATE_TREE_OLD.x, LATE_TREE_OLD.y, 8.9), Vector3(486, 25, 8.3)]
 	if art_foliage_trial:
 		mature_trees[0] = Vector3(82, -13.1, 9.3)
 		mature_trees[1] = Vector3(164, -12.7, 8.7)
 		mature_trees[2] = Vector3(258, 16.5, 8.2)
 	for slot in range(mature_trees.size()):
 		var planting: Vector3 = mature_trees[slot]
-		var detailed_verge := art_foliage_trial and slot < 3
+		var late_tree := grounded_late_tree and Vector2(planting.x, planting.y) == LATE_TREE_OLD
+		if late_tree:
+			# Advance the focal tree into the driver's view before it passes the rail.
+			planting = Vector3(LATE_ROOT.x, LATE_ROOT.y, planting.z)
+		var detailed_verge := (art_foliage_trial and slot < 3) or late_tree
 		var tree := Node3D.new()
 		add_child(tree)
 		tree.position = position_on_route(planting.x, planting.y)
-		if (grounded_trees and slot < ROOT_TREES.size()) or (grounded_late_tree and Vector2(planting.x, planting.y) == LATE_ROOT):
+		if late_tree:
+			tree.position = root_ground(planting.x, planting.y) - Vector3.UP * 0.13
+		elif grounded_trees and slot < ROOT_TREES.size():
 			# The authored root flare spans the lowest 45 cm. Bury its flat
 			# bottom while leaving the upper flare visible on the slope.
 			tree.position = root_ground(planting.x, planting.y) - Vector3.UP * 0.22
 		tree.rotation.y = rng.randf_range(-PI, PI)
-		# Replace, never add, three showcased trees. Fine leaf silhouettes
+		# Replace, never add, showcased trees. Fine leaf silhouettes
 		# at 1,980 LOD2 triangles, versus the previous 5,625 per tree.
 		var model := preload("res://assets/vegetation/greenvale-grey-alder.glb") if detailed_verge else BROADLEAF
 		fit_model(model, tree, planting.z, not detailed_verge)

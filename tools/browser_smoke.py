@@ -84,7 +84,7 @@ try:
         print("Landscape touch acceleration, steering and braking passed", browser.version)
         page.close()
 
-        def render_probe(profile, station=388, timed=True):
+        def render_probe(profile, station=389, timed=True):
             probe = browser.new_page(viewport={"width": 844, "height": 390},
                                      device_scale_factor=2, is_mobile=True, has_touch=True)
             probe.add_init_script("""window.hdSamples = []; window.hdCollect = false;
@@ -136,7 +136,7 @@ try:
             probe.screenshot(path=root / f"build/greenvale-composition-{station:03d}-{profile}.png")
             # Same fixed view, cropped in CSS pixels and saved at the original DPR.
             probe.screenshot(path=root / f"build/tree-ground-{station:03d}-{profile}-crop.png",
-                             clip={"x": 455, "y": 95, "width": 310, "height": 115})
+                             clip={"x": 460, "y": 40, "width": 330, "height": 190})
             if not timed:
                 probe.close()
                 return metrics
@@ -157,9 +157,9 @@ try:
         import json
         perf = {profile: render_probe(profile) for profile in ("baseline", "optimized")}
         # Repeat in reverse order to detect first/second-run heat or host bias.
-        perf["reverse_order_388m"] = {profile: render_probe(profile) for profile in ("optimized", "baseline")}
+        perf["reverse_order_389m"] = {profile: render_probe(profile) for profile in ("optimized", "baseline")}
         assert perf["baseline"]["scale"] == 1.0 and perf["optimized"]["scale"] == 1.0, perf
-        for station in (55, 395):
+        for station in (55, 399):
             perf[str(station)] = {profile: render_probe(profile, station, timed=False) for profile in ("baseline", "optimized")}
         assert perf["baseline"]["canvas"] == perf["optimized"]["canvas"], perf
         assert perf["baseline"]["viewport_texture"] == perf["optimized"]["viewport_texture"], perf
