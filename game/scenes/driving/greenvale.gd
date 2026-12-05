@@ -34,6 +34,13 @@ var lighting_baseline := false
 const ROOT_TREES := [Vector2(72, 21), Vector2(184, 24)] # station, lateral metres
 const EDGE_TUFTS := [Vector2(-2.4, -1.7), Vector2(-1.8, -2.9), Vector2(0.7, -2.8),
 		Vector2(2.8, 0.5), Vector2(2.2, 1.7)]
+const COPSE_TREES := [Vector2(278, 16), Vector2(294, 25)]
+# Reuse eight clumps from the same field batch, with an open interval
+# between the broadleaf at the meadow seam and its uphill neighbour.
+const COPSE_TUFT_OFFSETS := [Vector2(-3.1, -1.3), Vector2(-1.5, -2.0),
+		Vector2(1.4, -0.9), Vector2(3.7, 1.3), Vector2(4.7, 2.4),
+		Vector2(-2.5, -1.5), Vector2(-1.3, -2.0), Vector2(1.1, 2.1)]
+var late_copse := true
 var grounded_trees := true
 var field_wall_sections := 0
 var contact_mark: MeshInstance3D
@@ -109,6 +116,7 @@ func _ready() -> void:
 		if preferences.load("user://graphics.cfg") == OK:
 			smooth_graphics = bool(preferences.get_value("graphics", "smooth", false))
 	grounded_trees = not art_foliage_trial and not art_baseline and not "--tree-ground-baseline" in OS.get_cmdline_user_args()
+	late_copse = grounded_trees and not "--late-copse-baseline" in OS.get_cmdline_user_args()
 	build_route()
 	build_world()
 	add_child(car)
@@ -185,7 +193,8 @@ func report_art_capture() -> void:
 		"field_wall_sections": field_wall_sections,
 		"directional_lighting": uses_directional_lighting(),
 		"surface_detail": uses_surface_detail(),
-		"grounded_trees": grounded_trees
+		"grounded_trees": grounded_trees,
+		"late_copse": late_copse
 	}))
 
 func apply_web_render_scale() -> void:
@@ -281,9 +290,12 @@ func build_route() -> void:
 	for i in range(edges.size() - 1):
 		if edges[i] * edges[i + 1] > 0:
 			var material := meadow
-			if grounded_trees and edges[i] == 15.0:
+			if grounded_trees and (edges[i] == 15.0 or (late_copse and edges[i + 1] == 15.0)):
 				material = meadow.duplicate()
-				material.set_shader_parameter("root_beds", true)
+				material.set_shader_parameter("root_beds", edges[i] == 15.0)
+				material.set_shader_parameter("late_copse", late_copse)
+				material.set_shader_parameter("copse_near", COPSE_TREES[0])
+				material.set_shader_parameter("copse_far", COPSE_TREES[1])
 				material.set_shader_parameter("first_root", ROOT_TREES[0])
 				material.set_shader_parameter("second_root", ROOT_TREES[1])
 			draw_strip(edges[i], edges[i + 1], 0.0, material, 4.0)
@@ -305,16 +317,18 @@ func position_with_tangent(d: float, offset: float, direction: Vector3) -> Vecto
 	return p
 
 # Barycentric interpolation of the exact triangles emitted by draw_strip
-# on the east 15–30 m meadow strip. Used only when placing rooted plants.
+# on the east 3.6–15 m and 15–30 m meadow strips. Used only when placing rooted plants.
 func root_ground(station: float, offset: float) -> Vector3:
 	var start := floorf(station / 2.0) * 2.0
-	var u := (offset - 15.0) / 15.0
+	var left := 3.6 if offset < 15.0 else 15.0
+	var right := 15.0 if offset < 15.0 else 30.0
+	var u := (offset - left) / (right - left)
 	var v := (station - start) / 2.0
-	var left_far := position_on_route(start + 2.0, 15.0)
-	var right_near := position_on_route(start, 30.0)
+	var left_far := position_on_route(start + 2.0, left)
+	var right_near := position_on_route(start, right)
 	if u + v <= 1.0:
-		return position_on_route(start, 15.0) * (1.0 - u - v) + left_far * v + right_near * u
-	return position_on_route(start + 2.0, 30.0) * (u + v - 1.0) + left_far * (1.0 - u) + right_near * (1.0 - v)
+		return position_on_route(start, left) * (1.0 - u - v) + left_far * v + right_near * u
+	return position_on_route(start + 2.0, right) * (u + v - 1.0) + left_far * (1.0 - u) + right_near * (1.0 - v)
 
 func draw_strip(left: float, right: float, lift: float, material: Material, repeat: float, dashed := false) -> void:
 	var surface := SurfaceTool.new()
@@ -858,6 +872,10 @@ func build_slope_vegetation() -> void:
 					planting = ROOT_TREES[slot] + fringe
 					ground = root_ground(planting.x, planting.y)
 					basis = basis.scaled(Vector3(0.75, 0.85, 0.75))
+				if late_copse and side > 0.0 and start == 252:
+					planting = COPSE_TREES[0 if i < 5 else 1] + COPSE_TUFT_OFFSETS[i]
+					ground = root_ground(planting.x, planting.y)
+					basis = basis.scaled(Vector3(0.77, 0.88, 0.77))
 				grass_poses.append(Transform3D(basis, ground - Vector3.UP * 0.10))
 			for i in range(3):
 				var d := clampf(center + rng.randf_range(-12.0, 16.0), 3.0, LENGTH)
@@ -896,8 +914,8 @@ func build_slope_vegetation() -> void:
 	scrub_scene.free()
 	# Frame the close left verge at the first bend. Keep the right-hand
 	# farm vista open and place the next large crown where the road turns.
-	var mature_trees := [Vector3(ROOT_TREES[0].x, ROOT_TREES[0].y, 8.1), Vector3(ROOT_TREES[1].x, ROOT_TREES[1].y, 8.7), Vector3(278, 16, 9.2),
-			Vector3(294, 25, 8.6), Vector3(405, 22, 8.9), Vector3(486, 25, 8.3)]
+	var mature_trees := [Vector3(ROOT_TREES[0].x, ROOT_TREES[0].y, 8.1), Vector3(ROOT_TREES[1].x, ROOT_TREES[1].y, 8.7), Vector3(COPSE_TREES[0].x, COPSE_TREES[0].y, 9.2),
+			Vector3(COPSE_TREES[1].x, COPSE_TREES[1].y, 8.6), Vector3(405, 22, 8.9), Vector3(486, 25, 8.3)]
 	if art_foliage_trial:
 		mature_trees[0] = Vector3(82, -13.1, 9.3)
 		mature_trees[1] = Vector3(164, -12.7, 8.7)
@@ -908,7 +926,7 @@ func build_slope_vegetation() -> void:
 		var tree := Node3D.new()
 		add_child(tree)
 		tree.position = position_on_route(planting.x, planting.y)
-		if grounded_trees and slot < ROOT_TREES.size():
+		if (grounded_trees and slot < ROOT_TREES.size()) or (late_copse and slot in [2, 3]):
 			# The authored root flare spans the lowest 45 cm. Bury its flat
 			# bottom while leaving the upper flare visible on the slope.
 			tree.position = root_ground(planting.x, planting.y) - Vector3.UP * 0.22

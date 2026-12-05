@@ -5,6 +5,9 @@ uniform sampler2D turf : source_color, filter_linear_mipmap_anisotropic, repeat_
 // Trilinear sampling bounds field cost; road and gravel stay anisotropic.
 uniform sampler2D turf_art : source_color, filter_linear_mipmap, repeat_enable;
 uniform bool use_art_turf = false;
+uniform bool late_copse = false;
+uniform vec2 copse_near;
+uniform vec2 copse_far;
 uniform bool root_beds = false;
 uniform vec2 first_root;
 uniform vec2 second_root;
@@ -97,6 +100,20 @@ void fragment() {
 			vec3 litter = vec3(0.12, 0.075, 0.041) * (0.55 + 1.2 * grass.g);
 			ALBEDO = mix(ALBEDO, litter, exposed * 0.86);
 		}
+	}
+	// Leaf litter trails into the meadow beside the lower tree. The
+	// second trunk has a shorter, cross-slope pocket with turf between.
+	if (late_copse && meters.y > copse_near.x - 6.0 && meters.y < copse_far.x + 5.0) {
+		bool near_tree = meters.y < (copse_near.x + copse_far.x) * 0.5;
+		vec2 local = meters.yx - (near_tree ? copse_near : copse_far);
+		float bank = local.y - 0.38 * local.x;
+		vec2 footprint = near_tree ? vec2(local.x / 4.8, (bank + 0.35) / 2.1)
+			: vec2((local.x + 0.55 * local.y) / 2.4, (local.y - 0.35) / 3.1);
+		float grain = grass.g - turf_green_center;
+		float margin = length(footprint) + 1.65 * grain + 0.11 * sin(local.x * 1.7 + bank);
+		float drift = 1.0 - smoothstep(0.35, 1.10, margin);
+		vec3 litter = vec3(0.135, 0.087, 0.047) * (0.52 + 1.35 * grass.g);
+		ALBEDO = mix(ALBEDO, litter, drift * 0.84);
 	}
 	ROUGHNESS = 1.0;
 }
