@@ -108,18 +108,32 @@ try:
                 probe.goto(url)
             _, scale_arg, shadow_arg = signal.value.text.split()
             scale, shadow_size = float(scale_arg), int(shadow_arg)
-            # Slow software rendering can take several hundred ms per frame.
-            # Wait for a matched number of steady samples, not a 4-second wall clock.
+            def frame_sample():
+                probe.evaluate("window.hdSamples = []; window.hdCollect = true")
+                probe.wait_for_function("window.hdSamples.length >= 24", timeout=75000)
+                samples = sorted(probe.evaluate("window.hdCollect = false; window.hdSamples.slice(0, 24)"))
+                assert len(samples) == 24, (profile, len(samples))
+                return {"frames": len(samples), "median_ms": round(samples[len(samples)//2], 2),
+                        "p95_ms": round(samples[int(0.95 * (len(samples)-1))], 2),
+                        "over_33ms_pct": round(100 * sum(s > 33.5 for s in samples) / len(samples), 1)}
+
+            # A fixed station gives a matched visual check and isolates rendering.
             probe.wait_for_timeout(2400)
-            probe.evaluate("window.hdCollect = true")
-            probe.wait_for_function("window.hdSamples.length >= 24", timeout=75000)
-            samples = sorted(probe.evaluate("window.hdCollect = false; window.hdSamples.slice(0, 24)"))
+            parked = frame_sample()
             probe.screenshot(path=root / f"build/greenvale-high-dpi-{profile}.png")
+            # Also drive both variants starting at the same bend approach. This
+            # exercises moving camera, minimap and vegetation updates on both.
+            box = probe.locator("canvas").bounding_box()
+            s = min(box["width"] / 800, box["height"] / 450)
+            x = box["x"] + (box["width"] - 800 * s) / 2 + 730 * s
+            y = box["y"] + (box["height"] - 450 * s) / 2 + 405 * s
+            touch_monitor = probe.context.new_cdp_session(probe)
+            with probe.expect_console_message(predicate=lambda m: m.text == "HD_MOVING", timeout=30000):
+                touch_monitor.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y, "id": 1}]})
+            driving = frame_sample()
+            touch_monitor.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
             probe.close()
-            assert len(samples) >= 8, (profile, len(samples))
-            return {"scale": scale, "shadow_size": shadow_size, "frames": len(samples), "median_ms": round(samples[len(samples)//2], 2),
-                    "p95_ms": round(samples[int(0.95 * (len(samples)-1))], 2),
-                    "over_33ms_pct": round(100 * sum(s > 33.5 for s in samples) / len(samples), 1)}
+            return {"scale": scale, "shadow_size": shadow_size, **parked, "driving": driving}
 
         import json
         perf = {profile: render_probe(profile) for profile in ("baseline", "optimized")}
