@@ -294,8 +294,8 @@ func position_with_tangent(d: float, offset: float, direction: Vector3) -> Vecto
 	if bend_bank and offset > 7.5 and d > 77.0 and d < 139.0:
 		# Piecewise linear across the existing meadow strips so planted roots
 		# follow the rendered slope. Two overlapping rises leave a low saddle.
-		var rise := smoothstep(77.0, 98.0, d) * (1.0 - smoothstep(105.0, 125.0, d)) * 4.1
-		rise += smoothstep(109.0, 125.0, d) * (1.0 - smoothstep(126.0, 139.0, d)) * 2.9
+		var rise := smoothstep(77.0, 98.0, d) * (1.0 - smoothstep(104.0, 125.0, d)) * 2.65
+		rise += smoothstep(109.0, 125.0, d) * (1.0 - smoothstep(126.0, 139.0, d)) * 1.65
 		p.y += rise * clampf((offset - 7.5) / 7.5, 0.0, 1.0) * clampf((30.0 - offset) / 15.0, 0.0, 1.0)
 	return p
 
@@ -798,17 +798,15 @@ func build_bend_outcrop(rock: MeshInstance3D) -> void:
 	# Station, lateral distance, along-bank length scale, yaw. Interlocking
 	# faces expose a ledge; the lower saddle between exposures stays grassy.
 	for ledge: Vector4 in [
-			Vector4(97.8, 12.7, 3.2, 0.4), Vector4(99.6, 12.3, 5.5, -0.25),
-			Vector4(101.4, 12.0, 5.9, 0.16), Vector4(104.1, 12.7, 4.4, 0.5),
-			Vector4(105.7, 13.2, 3.0, -0.8), Vector4(110, 14.2, 2.5, 1.1),
-			Vector4(122.1, 12.5, 3.5, -0.6), Vector4(123.3, 12.3, 5.2, 0.25),
-			Vector4(125.3, 12.8, 4.6, -0.1), Vector4(128, 13.5, 2.8, 0.8)]:
+			Vector4(99.0, 12.4, 2.6, 0.42), Vector4(100.6, 12.0, 4.2, -0.18),
+			Vector4(102.3, 11.8, 3.1, 0.18), Vector4(104.0, 12.7, 2.2, 0.60),
+			Vector4(122.7, 12.1, 3.6, -0.35), Vector4(124.5, 12.7, 2.2, 0.42)]:
 		# Vary bedding and burial on each fracture, so the same boulder
 		# does not present a row of level front faces to the chase camera.
 		var fracture := sin(ledge.x * 1.35)
 		var bedding := Basis(Vector3.FORWARD, -0.26 + 0.18 * fracture) * Basis(Vector3.RIGHT, 0.24 * fracture)
-		var basis := bedding * Basis(Vector3.UP, ledge.w).scaled(Vector3(3.8, 1.8 + 0.65 * fracture, ledge.z))
-		var root := position_on_route(ledge.x, ledge.y) - Vector3.UP * (0.36 + 0.20 * cos(ledge.x))
+		var basis := bedding * Basis(Vector3.UP, ledge.w).scaled(Vector3(2.9, 1.3 + 0.43 * fracture, ledge.z))
+		var root := position_on_route(ledge.x, ledge.y) - Vector3.UP * (0.34 + 0.11 * cos(ledge.x))
 		poses.append(Transform3D(basis, root))
 	add_ground_cover_batch(slab, poses, 105.0, false)
 	slab.free()
@@ -877,7 +875,7 @@ func build_slope_vegetation() -> void:
 					var group := SlicePlanting.grass(d, side * off)
 					if valid_ground_cover(group.x, side):
 						planting = group
-				if bend_bank and side > 0.0 and start in [84, 126]:
+				if bend_bank and side > 0.0 and start in [84, 126] and i < 3:
 					# Plant at the foot and ends of each exposure. Leave the
 					# grassy saddle clear so the bank reads as two ledges.
 					var foot := 102.0 if start == 84 else 124.0
@@ -895,10 +893,9 @@ func build_slope_vegetation() -> void:
 					var group := SlicePlanting.shrub(d, side * off)
 					if valid_ground_cover(group.x, side):
 						planting = group
-				if bend_bank and side > 0.0 and start in [84, 126]:
-					var cluster := 103.0 if start == 84 else 126.0
-					planting = Vector2(cluster + (i - 1) * 2.15, 13.0 + i * 1.9)
-					basis = basis.scaled(Vector3.ONE * (1.45 if i == 1 else 1.2))
+				if bend_bank and side > 0.0 and start in [84, 126] and i == 1:
+					var cluster := 105.0 if start == 84 else 127.5
+					planting = Vector2(cluster, 15.8)
 				scrub_poses.append(Transform3D(basis, position_on_route(planting.x, planting.y) - Vector3.UP * 0.14))
 		add_ground_cover_batch(grass, grass_poses, 45.0, false)
 		collect_grass_distance(grass_poses, 45.0)
