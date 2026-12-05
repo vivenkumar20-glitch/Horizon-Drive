@@ -84,7 +84,7 @@ try:
         print("Landscape touch acceleration, steering and braking passed", browser.version)
         page.close()
 
-        def render_probe(profile, station=62, timed=True):
+        def render_probe(profile, station=55, timed=True):
             probe = browser.new_page(viewport={"width": 844, "height": 390},
                                      device_scale_factor=2, is_mobile=True, has_touch=True)
             probe.add_init_script("""window.hdSamples = []; window.hdCollect = false;
@@ -100,7 +100,7 @@ try:
                 assert html.count(needle) == 1
                 args = ["--", f"--art-station={station}"]
                 if profile == "baseline":
-                    args.append("--surface-baseline")
+                    args.append("--tree-ground-baseline")
                 html = html.replace(needle, '"args":' + json.dumps(args))
                 route.fulfill(response=response, body=html)
             probe.route(url, inject_profile)
@@ -117,7 +117,8 @@ try:
             assert metrics["vehicle_contact"] and metrics["vehicle_paint_tuned"], metrics
             assert metrics["daylight_contrast"], metrics
             assert metrics["directional_lighting"], metrics
-            assert metrics["surface_detail"] == (profile == "optimized"), metrics
+            assert metrics["surface_detail"], metrics
+            assert metrics["grounded_trees"] == (profile == "optimized"), metrics
             assert metrics["field_wall_sections"] == 15, metrics
             def frame_sample():
                 probe.evaluate("window.hdSamples = []; window.hdCollect = true")
@@ -132,6 +133,9 @@ try:
             probe.wait_for_timeout(2400)
             parked = frame_sample() if timed else {}
             probe.screenshot(path=root / f"build/greenvale-composition-{station:03d}-{profile}.png")
+            # Same fixed view, cropped in CSS pixels and saved at the original DPR.
+            probe.screenshot(path=root / f"build/tree-ground-{station:03d}-{profile}-crop.png",
+                             clip={"x": 455, "y": 95, "width": 310, "height": 115})
             if not timed:
                 probe.close()
                 return metrics
@@ -152,15 +156,15 @@ try:
         import json
         perf = {profile: render_probe(profile) for profile in ("baseline", "optimized")}
         # Repeat in reverse order to detect first/second-run heat or host bias.
-        perf["reverse_order_62m"] = {profile: render_probe(profile) for profile in ("optimized", "baseline")}
+        perf["reverse_order_55m"] = {profile: render_probe(profile) for profile in ("optimized", "baseline")}
         assert perf["baseline"]["scale"] == 1.0 and perf["optimized"]["scale"] == 1.0, perf
-        for station in (0, 112, 150, 245, 450):
+        for station in (62, 100, 170):
             perf[str(station)] = {profile: render_probe(profile, station, timed=False) for profile in ("baseline", "optimized")}
         assert perf["baseline"]["canvas"] == perf["optimized"]["canvas"], perf
         assert perf["baseline"]["viewport_texture"] == perf["optimized"]["viewport_texture"], perf
         assert perf["baseline"]["atlas"] == perf["optimized"]["atlas"], perf
         (root / "build/greenvale-frame-pacing.json").write_text(json.dumps(perf, indent=2) + "\n")
-        print("Greenvale matched road surface and verge, full-resolution SwiftShader frame timings (not a real-phone benchmark)", perf)
+        print("Greenvale matched tree grounding, full-resolution SwiftShader frame timings (not a real-phone benchmark)", perf)
         browser.close()
 finally:
     server.shutdown()
