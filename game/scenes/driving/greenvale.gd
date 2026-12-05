@@ -32,6 +32,7 @@ var daylight_baseline := false
 var composition_baseline := false
 var lighting_baseline := false
 var field_wall_sections := 0
+var bend_bank := true
 var contact_mark: MeshInstance3D
 var contact_material: ShaderMaterial
 var contact_strength := -1.0
@@ -102,6 +103,7 @@ func _ready() -> void:
 		var preferences := ConfigFile.new()
 		if preferences.load("user://graphics.cfg") == OK:
 			smooth_graphics = bool(preferences.get_value("graphics", "smooth", false))
+	bend_bank = not "--bend-bank-baseline" in OS.get_cmdline_user_args()
 	build_route()
 	build_world()
 	add_child(car)
@@ -177,6 +179,7 @@ func report_art_capture() -> void:
 		"daylight_contrast": not daylight_baseline and not art_baseline,
 		"field_wall_sections": field_wall_sections,
 		"directional_lighting": uses_directional_lighting(),
+		"bend_bank": bend_bank,
 		"surface_detail": uses_surface_detail()
 	}))
 
@@ -288,6 +291,12 @@ func position_with_tangent(d: float, offset: float, direction: Vector3) -> Vecto
 	p += direction.cross(Vector3.UP).normalized() * offset
 	var field := maxf(absf(offset) - 3.6, 0.0)
 	p.y += minf(field / 40.0, 1.0) * (0.85 + sin(d / 45.0 + signf(offset)) * 0.75) * field / 12.0
+	if bend_bank and offset > 7.5 and d > 77.0 and d < 139.0:
+		# Piecewise linear across the existing meadow strips so planted roots
+		# follow the rendered slope. Two overlapping rises leave a low saddle.
+		var rise := smoothstep(77.0, 98.0, d) * (1.0 - smoothstep(105.0, 125.0, d)) * 4.1
+		rise += smoothstep(109.0, 125.0, d) * (1.0 - smoothstep(126.0, 139.0, d)) * 2.9
+		p.y += rise * clampf((offset - 7.5) / 7.5, 0.0, 1.0) * clampf((30.0 - offset) / 15.0, 0.0, 1.0)
 	return p
 
 func draw_strip(left: float, right: float, lift: float, material: Material, repeat: float, dashed := false) -> void:
@@ -299,8 +308,19 @@ func draw_strip(left: float, right: float, lift: float, material: Material, repe
 		if dashed and posmod(i, 5) >= 2:
 			continue
 		var start := float(i * 2)
-		for corner in [Vector2(left, start), Vector2(left, start + 2), Vector2(right, start),
-				Vector2(right, start), Vector2(left, start + 2), Vector2(right, start + 2)]:
+		var left_near := Vector2(left, start)
+		var left_far := Vector2(left, start + 2)
+		var right_near := Vector2(right, start)
+		var right_far := Vector2(right, start + 2)
+		var corners := PackedVector2Array([left_near, left_far, right_near, right_near, left_far, right_far])
+		if bend_bank and is_equal_approx(left, 3.6) and start >= 76.0 and start < 140.0:
+			# Split only these bend quads, in the same mesh. Pin the toe
+			# to the original vertices at both ends for a watertight join.
+			var toe_a := left_near if start == 76.0 else Vector2(7.5, start)
+			var toe_b := left_far if start == 138.0 else Vector2(7.5, start + 2)
+			corners = PackedVector2Array([left_near, left_far, toe_a, toe_a, left_far, toe_b,
+				toe_a, toe_b, right_near, right_near, toe_b, right_far])
+		for corner in corners:
 			var across := position_on_route(corner.y, corner.x + 0.25) - position_on_route(corner.y, corner.x - 0.25)
 			var along := position_on_route(corner.y + 0.25, corner.x) - position_on_route(corner.y - 0.25, corner.x)
 			surface.set_normal(across.cross(along).normalized())
@@ -756,8 +776,38 @@ func build_roadside_grass() -> void:
 		add_ground_cover_batch(meadow, grass, 48.0, false)
 		collect_grass_distance(grass, 48.0)
 		add_ground_cover_batch(rock, rocks, 58.0, true)
+	if bend_bank:
+		build_bend_outcrop(rock)
 	meadow_model.free()
 	rock_model.free()
+
+func build_bend_outcrop(rock: MeshInstance3D) -> void:
+	# Reuse only the opaque stone surface. Its companion grass cards would
+	# become metre-high blades if scaled with the exposed slabs.
+	var slab := MeshInstance3D.new()
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, rock.mesh.surface_get_arrays(0))
+	var stone := rock.mesh.surface_get_material(0).duplicate() as StandardMaterial3D
+	# The small verge pebble is pale in sunlight. Darken its albedo on
+	# the larger exposed faces while retaining the scanned surface detail.
+	stone.albedo_color *= Color(0.68, 0.73, 0.76)
+	mesh.surface_set_material(0, stone)
+	slab.mesh = mesh
+	slab.transform = rock.transform
+	var poses: Array[Transform3D] = []
+	# Station, lateral distance, along-bank length scale, yaw. Interlocking
+	# faces expose a ledge; the lower saddle between exposures stays grassy.
+	for ledge: Vector4 in [
+			Vector4(97, 12.9, 3.2, 0.4), Vector4(99, 12.1, 5.5, -0.25),
+			Vector4(101.4, 12.0, 5.9, 0.16), Vector4(104.1, 12.7, 4.4, 0.5),
+			Vector4(105.7, 13.6, 3.0, -0.8), Vector4(110, 14.2, 2.5, 1.1),
+			Vector4(121.4, 12.5, 3.5, -0.6), Vector4(123.3, 12.3, 5.2, 0.25),
+			Vector4(125.8, 12.8, 4.6, -0.1), Vector4(128, 13.5, 2.8, 0.8)]:
+		var basis := Basis(Vector3.UP, ledge.w).scaled(Vector3(3.0, 2.8, ledge.z))
+		var root := position_on_route(ledge.x, ledge.y) - Vector3.UP * (0.38 + 0.15 * cos(ledge.x))
+		poses.append(Transform3D(basis, root))
+	add_ground_cover_batch(slab, poses, 105.0, false)
+	slab.free()
 
 func valid_ground_cover(station: float, side: float) -> bool:
 	return station >= 0.0 and station <= LENGTH and not (side > 0.0 and station >= 144.0 and station <= 154.0)
@@ -823,6 +873,11 @@ func build_slope_vegetation() -> void:
 					var group := SlicePlanting.grass(d, side * off)
 					if valid_ground_cover(group.x, side):
 						planting = group
+				if bend_bank and side > 0.0 and start in [84, 126]:
+					# Plant at the foot and ends of each exposure. Leave the
+					# grassy saddle clear so the bank reads as two ledges.
+					var foot := 102.0 if start == 84 else 124.0
+					planting = Vector2(foot + cos(angle) * radius * 2.0, 11.3 + sin(angle) * radius * 0.85)
 				grass_poses.append(Transform3D(basis, position_on_route(planting.x, planting.y) - Vector3.UP * 0.10))
 			for i in range(3):
 				var d := clampf(center + rng.randf_range(-12.0, 16.0), 3.0, LENGTH)
@@ -836,6 +891,10 @@ func build_slope_vegetation() -> void:
 					var group := SlicePlanting.shrub(d, side * off)
 					if valid_ground_cover(group.x, side):
 						planting = group
+				if bend_bank and side > 0.0 and start in [84, 126]:
+					var cluster := 103.0 if start == 84 else 126.0
+					planting = Vector2(cluster + (i - 1) * 2.15, 13.0 + i * 1.9)
+					basis = basis.scaled(Vector3.ONE * (1.45 if i == 1 else 1.2))
 				scrub_poses.append(Transform3D(basis, position_on_route(planting.x, planting.y) - Vector3.UP * 0.14))
 		add_ground_cover_batch(grass, grass_poses, 45.0, false)
 		collect_grass_distance(grass_poses, 45.0)
