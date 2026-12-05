@@ -225,8 +225,18 @@ func build_route() -> void:
 		worn.shader = preload("res://scenes/driving/worn_asphalt.gdshader")
 		worn.set_shader_parameter("road_albedo", preload("res://assets/textures/road-asphalt-02.jpg"))
 		draw_strip(-3.6, 3.6, 0.0, worn, 4.0)
-	var paint := StandardMaterial3D.new()
-	paint.albedo_color = Color("#e9e6d4")
+	var surface_detail := not art_baseline and not "--surface-baseline" in OS.get_cmdline_user_args()
+	var paint: Material
+	if surface_detail:
+		var worn_paint := ShaderMaterial.new()
+		worn_paint.shader = preload("res://scenes/driving/lane_paint.gdshader")
+		worn_paint.set_shader_parameter("aggregate", ASPHALT)
+		worn_paint.set_shader_parameter("cream", Color("#e9e6d4"))
+		paint = worn_paint
+	else:
+		var solid_paint := StandardMaterial3D.new()
+		solid_paint.albedo_color = Color("#e9e6d4")
+		paint = solid_paint
 	for side in [-1.0, 1.0]:
 		draw_strip(side * 3.35 - 0.045, side * 3.35 + 0.045, 0.025, paint, 1.0)
 	draw_strip(-0.055, 0.055, 0.025, paint, 1.0, true)
@@ -243,6 +253,7 @@ func build_route() -> void:
 		meadow.set_shader_parameter("turf_green_center", 0.30)
 		meadow.set_shader_parameter("field_layout", not composition_baseline)
 	meadow.set_shader_parameter("aggregate", ASPHALT)
+	meadow.set_shader_parameter("weathered_edge", surface_detail)
 	if not prior_field_detail_test:
 		meadow.set_shader_parameter("dry_field", Vector3(1.22, 1.04, 0.71) if art_baseline else Vector3(1.19, 1.03, 0.82))
 		meadow.set_shader_parameter("green_field", Vector3(0.78, 1.10, 0.85) if art_baseline else Vector3(0.99, 1.02, 0.91))

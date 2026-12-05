@@ -15,6 +15,8 @@ uniform float turf_green_center = 0.21;
 uniform vec3 dry_field = vec3(1.02, 0.96, 0.85);
 uniform vec3 green_field = vec3(0.91, 1.07, 0.93);
 
+uniform bool weathered_edge = false;
+varying float verge_drift;
 varying vec3 field_color;
 
 vec3 blend_field(vec2 meters) {
@@ -29,6 +31,11 @@ vec3 blend_field(vec2 meters) {
 }
 
 void vertex() {
+	// Each bank follows its own long shoulder sweeps between the 2 m mesh stations.
+	float station_m = UV.y * 4.0;
+	float bank_side = sign(UV.x);
+	verge_drift = 0.37 * sin(station_m * 0.089 + bank_side * 1.9)
+		+ 0.15 * sin(station_m * 0.233 - bank_side);
 	field_color = vec3(1.0);
 	if (field_layout) {
 		vec2 meters = UV * 4.0;
@@ -55,7 +62,7 @@ void fragment() {
 	// Keep the authentic v28 shader path for the fixed reference capture.
 	vec3 tint = field_layout ? field_color : blend_field(meters);
 	ALBEDO = grass * meadow_color.rgb * tint;
-	if (edge < 2.45) {
+	if (edge < (weathered_edge ? 2.85 : 2.45)) {
 		vec3 stone = texture(aggregate, meters * 1.24).rgb;
 		float grain = dot(stone, vec3(0.30, 0.59, 0.11));
 		float side = sign(meters.x);
@@ -63,6 +70,13 @@ void fragment() {
 		float turf_cover = smoothstep(width - 0.20, width + 0.18, edge + (grass.g - turf_green_center) * 1.15);
 		float dust = 0.88 + 0.12 * sin(meters.y * 0.43 + side * 1.4);
 		vec3 soil = (0.044 + grain * 0.54) * vec3(1.02, 0.79, 0.58) * dust;
+		if (weathered_edge) {
+			float transition = edge - width - verge_drift;
+			transition += clamp((grass.g - turf_green_center) * 1.7 - (grain - 0.25) * 0.65, -0.28, 0.28);
+			turf_cover = smoothstep(-0.38, 0.45, transition);
+			// Dry grass and loose grit share a narrow fringe at the meadow edge.
+			ALBEDO *= mix(vec3(1.12, 0.95, 0.76), vec3(1.0), turf_cover);
+		}
 		ALBEDO = mix(soil, ALBEDO, turf_cover);
 	}
 	ROUGHNESS = 1.0;
