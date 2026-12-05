@@ -31,6 +31,10 @@ var contact_baseline := false
 var daylight_baseline := false
 var composition_baseline := false
 var lighting_baseline := false
+const ROOT_TREES := [Vector2(72, 21), Vector2(184, 24)] # station, lateral metres
+const EDGE_TUFTS := [Vector2(-2.4, -1.7), Vector2(-1.8, -2.9), Vector2(0.7, -2.8),
+		Vector2(2.8, 0.5), Vector2(2.2, 1.7)]
+var grounded_trees := true
 var field_wall_sections := 0
 var contact_mark: MeshInstance3D
 var contact_material: ShaderMaterial
@@ -104,6 +108,7 @@ func _ready() -> void:
 		var preferences := ConfigFile.new()
 		if preferences.load("user://graphics.cfg") == OK:
 			smooth_graphics = bool(preferences.get_value("graphics", "smooth", false))
+	grounded_trees = not art_foliage_trial and not art_baseline and not "--tree-ground-baseline" in OS.get_cmdline_user_args()
 	build_route()
 	build_world()
 	add_child(car)
@@ -179,7 +184,8 @@ func report_art_capture() -> void:
 		"daylight_contrast": not daylight_baseline and not art_baseline,
 		"field_wall_sections": field_wall_sections,
 		"directional_lighting": uses_directional_lighting(),
-		"surface_detail": uses_surface_detail()
+		"surface_detail": uses_surface_detail(),
+		"grounded_trees": grounded_trees
 	}))
 
 func apply_web_render_scale() -> void:
@@ -274,7 +280,13 @@ func build_route() -> void:
 	var edges := PackedFloat32Array([-110, -55, -30, -15, -3.6, 3.6, 15, 30, 55, 110])
 	for i in range(edges.size() - 1):
 		if edges[i] * edges[i + 1] > 0:
-			draw_strip(edges[i], edges[i + 1], 0.0, meadow, 4.0)
+			var material := meadow
+			if grounded_trees and edges[i] == 15.0:
+				material = meadow.duplicate()
+				material.set_shader_parameter("root_beds", true)
+				material.set_shader_parameter("first_root", ROOT_TREES[0])
+				material.set_shader_parameter("second_root", ROOT_TREES[1])
+			draw_strip(edges[i], edges[i + 1], 0.0, material, 4.0)
 
 func tangent(d: float) -> Vector3:
 	return (road.sample_baked(minf(d + 0.5, road.get_baked_length())) - road.sample_baked(maxf(0.0, d - 0.5))).normalized()
@@ -291,6 +303,18 @@ func position_with_tangent(d: float, offset: float, direction: Vector3) -> Vecto
 	var field := maxf(absf(offset) - 3.6, 0.0)
 	p.y += minf(field / 40.0, 1.0) * (0.85 + sin(d / 45.0 + signf(offset)) * 0.75) * field / 12.0
 	return p
+
+# Barycentric interpolation of the exact triangles emitted by draw_strip
+# on the east 15–30 m meadow strip. Used only when placing rooted plants.
+func root_ground(station: float, offset: float) -> Vector3:
+	var start := floorf(station / 2.0) * 2.0
+	var u := (offset - 15.0) / 15.0
+	var v := (station - start) / 2.0
+	var left_far := position_on_route(start + 2.0, 15.0)
+	var right_near := position_on_route(start, 30.0)
+	if u + v <= 1.0:
+		return position_on_route(start, 15.0) * (1.0 - u - v) + left_far * v + right_near * u
+	return position_on_route(start + 2.0, 30.0) * (u + v - 1.0) + left_far * (1.0 - u) + right_near * (1.0 - v)
 
 func draw_strip(left: float, right: float, lift: float, material: Material, repeat: float, dashed := false) -> void:
 	var surface := SurfaceTool.new()
@@ -825,7 +849,16 @@ func build_slope_vegetation() -> void:
 					var group := SlicePlanting.grass(d, side * off)
 					if valid_ground_cover(group.x, side):
 						planting = group
-				grass_poses.append(Transform3D(basis, position_on_route(planting.x, planting.y) - Vector3.UP * 0.10))
+				var ground := position_on_route(planting.x, planting.y)
+				if grounded_trees and side > 0.0 and start in [42, 168] and i < EDGE_TUFTS.size():
+					var slot := 0 if start == 42 else 1
+					var fringe: Vector2 = EDGE_TUFTS[i]
+					if slot == 1:
+						fringe.x = -fringe.x
+					planting = ROOT_TREES[slot] + fringe
+					ground = root_ground(planting.x, planting.y)
+					basis = basis.scaled(Vector3(0.75, 0.85, 0.75))
+				grass_poses.append(Transform3D(basis, ground - Vector3.UP * 0.10))
 			for i in range(3):
 				var d := clampf(center + rng.randf_range(-12.0, 16.0), 3.0, LENGTH)
 				var off := depth + rng.randf_range(1.0, 19.0)
@@ -863,7 +896,7 @@ func build_slope_vegetation() -> void:
 	scrub_scene.free()
 	# Frame the close left verge at the first bend. Keep the right-hand
 	# farm vista open and place the next large crown where the road turns.
-	var mature_trees := [Vector3(72, 21, 8.1), Vector3(184, 24, 8.7), Vector3(278, 16, 9.2),
+	var mature_trees := [Vector3(ROOT_TREES[0].x, ROOT_TREES[0].y, 8.1), Vector3(ROOT_TREES[1].x, ROOT_TREES[1].y, 8.7), Vector3(278, 16, 9.2),
 			Vector3(294, 25, 8.6), Vector3(405, 22, 8.9), Vector3(486, 25, 8.3)]
 	if art_foliage_trial:
 		mature_trees[0] = Vector3(82, -13.1, 9.3)
@@ -875,6 +908,10 @@ func build_slope_vegetation() -> void:
 		var tree := Node3D.new()
 		add_child(tree)
 		tree.position = position_on_route(planting.x, planting.y)
+		if grounded_trees and slot < ROOT_TREES.size():
+			# The authored root flare spans the lowest 45 cm. Bury its flat
+			# bottom while leaving the upper flare visible on the slope.
+			tree.position = root_ground(planting.x, planting.y) - Vector3.UP * 0.22
 		tree.rotation.y = rng.randf_range(-PI, PI)
 		# Replace, never add, three showcased trees. Fine leaf silhouettes
 		# at 1,980 LOD2 triangles, versus the previous 5,625 per tree.
