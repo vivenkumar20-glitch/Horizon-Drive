@@ -402,7 +402,7 @@
     "author": "Greg Zaal (photography), Jarod Guest (sky edit) / Poly Haven",
     "source": "https://polyhaven.com/a/kloofendal_38d_partly_cloudy_puresky",
     "license": "CC0-1.0",
-    "conversion": "Publisher 2K HDR verified by catalogue MD5. Extracted photographic cloud alpha, removed solar hotspot and feathered before the horizon. Original bank framed forward using horizontal roll -1148px and altitude shift +113px at source scale; export 1536×768 WebP to limit memory. Existing gameplay sun still supplies direct light and shadows.",
+    "conversion": "Verified 2K HDR source. Framed original cloud bank for the -Z chase view, suppressed solar hotspot, composited cloud opacity over a blue gradient (no additive clipping), and packaged a 1024×512 WebP panorama. Gameplay sun remains the only directional shadow source.",
     "upstream": [
       {
         "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/kloofendal_38d_partly_cloudy_puresky_2k.hdr",
@@ -414,8 +414,8 @@
       {
         "path": "game/assets/landmarks/greenvale-photo-clouds.webp",
         "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/kloofendal_38d_partly_cloudy_puresky_2k.hdr",
-        "sha256": "6764be2151749be5362fe5ab7ea8e3a388afff8110fd87012c9e5e359b72c797",
-        "bytes": 117386
+        "sha256": "0c61cb30b22b09df4f6b4e94c268e46dcaeb60e3e74922830eed3c9ab7525bad",
+        "bytes": 14032
       }
     ]
   },

@@ -334,14 +334,16 @@ func build_world() -> void:
 	sky_material.ground_horizon_color = sky_material.sky_horizon_color
 	sky_material.ground_bottom_color = Color("#b7c8cc")
 	sky_material.ground_curve = 0.30
-	# A static premade cloud layer uses the existing sky material, fog, and sun.
 	if compose:
-		sky_material.sky_cover = preload("res://assets/landmarks/greenvale-photo-clouds.webp")
-		sky_material.sky_cover_modulate = Color(1.0, 0.99, 0.96, 0.74)
+		# The clouds are baked into a bounded range instead of added by the
+		# procedural sky. One panoramic lookup keeps the fill budget small.
+		var photo_sky := PanoramaSkyMaterial.new()
+		photo_sky.panorama = preload("res://assets/landmarks/greenvale-photo-clouds.webp")
+		sky.sky_material = photo_sky
 	else:
 		sky_material.sky_cover = preload("res://assets/landmarks/greenvale-clouds.webp")
 		sky_material.sky_cover_modulate = Color(1.0, 1.0, 1.0, 0.68 if art_baseline else 0.44)
-	sky.sky_material = sky_material
+		sky.sky_material = sky_material
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	# Recover contrast in shade without tinting the whole frame or increasing
