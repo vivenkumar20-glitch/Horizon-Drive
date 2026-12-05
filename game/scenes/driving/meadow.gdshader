@@ -5,6 +5,7 @@ uniform sampler2D turf : source_color, filter_linear_mipmap_anisotropic, repeat_
 // Trilinear sampling bounds field cost; road and gravel stay anisotropic.
 uniform sampler2D turf_art : source_color, filter_linear_mipmap, repeat_enable;
 uniform bool use_art_turf = false;
+uniform bool field_layout = false;
 uniform sampler2D aggregate : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec4 meadow_color : source_color = vec4(0.65, 0.75, 0.55, 1.0);
 
@@ -26,6 +27,16 @@ void fragment() {
 	// Broad, low-contrast patches break up the repeating turf without new texture reads.
 	float field_patch = 0.5 + 0.5 * sin(meters.x * 0.058 + sin(meters.y * 0.083) * 1.8) * sin(meters.y * 0.031 + meters.x * 0.023);
 	vec3 field_tint = mix(dry_field, green_field, field_patch);
+	if (field_layout) {
+		float station = meters.y;
+		float slice_weight = smoothstep(12.0, 30.0, station) * (1.0 - smoothstep(249.0, 273.0, station));
+		float bough = meters.x + 2.4 * sin(station * 0.040);
+		float pasture = smoothstep(13.0, 18.0, bough) * (1.0 - smoothstep(61.0, 68.0, bough));
+		pasture *= smoothstep(49.0, 74.0, station) * (1.0 - smoothstep(187.0, 222.0, station));
+		float hedgebank = smoothstep(13.0, 20.0, -bough) * (1.0 - smoothstep(40.0, 57.0, -bough));
+		field_tint *= mix(vec3(1.0), vec3(1.22, 1.11, 0.76), pasture * slice_weight);
+		field_tint *= mix(vec3(1.0), vec3(0.78, 0.86, 0.77), hedgebank * slice_weight);
+	}
 	// Irregular shorter grass and dry ground transition into the taller model patches.
 	float bank = meters.x * 0.65;
 	float patch = 0.54 + 0.27 * sin(meters.y * 0.17 + sin(bank) * 1.25)
