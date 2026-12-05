@@ -30,6 +30,7 @@ var rear_detail := preload("res://scenes/driving/sedan_details.gd").new()
 var contact_baseline := false
 var daylight_baseline := false
 var composition_baseline := false
+var lighting_baseline := false
 var field_wall_sections := 0
 var contact_mark: MeshInstance3D
 var contact_material: ShaderMaterial
@@ -81,6 +82,7 @@ func _ready() -> void:
 	sedan_baseline = "--vehicle-baseline" in OS.get_cmdline_user_args()
 	contact_baseline = "--contact-baseline" in OS.get_cmdline_user_args()
 	composition_baseline = "--composition-baseline" in OS.get_cmdline_user_args()
+	lighting_baseline = "--lighting-baseline" in OS.get_cmdline_user_args()
 	daylight_baseline = composition_baseline or "--daylight-baseline" in OS.get_cmdline_user_args()
 	minimap_baseline = "--minimap-baseline" in OS.get_cmdline_user_args()
 	minimap_perf = "--minimap-perf" in OS.get_cmdline_user_args()
@@ -168,7 +170,8 @@ func report_art_capture() -> void:
 		"vehicle_contact": contact_mark != null,
 		"vehicle_paint_tuned": rear_detail.carrera_paint != null,
 		"daylight_contrast": not daylight_baseline and not art_baseline,
-		"field_wall_sections": field_wall_sections
+		"field_wall_sections": field_wall_sections,
+		"directional_lighting": uses_directional_lighting()
 	}))
 
 func apply_web_render_scale() -> void:
@@ -320,9 +323,13 @@ func fit_model(scene: PackedScene, parent: Node3D, height: float, muted_broadlea
 # Change two established placements, not the overall density or seeded layout.
 const BROADLEAF_PLACEMENTS := [6, 13]
 
+func uses_directional_lighting() -> bool:
+	return not (lighting_baseline or daylight_baseline or art_baseline)
+
 func build_world() -> void:
 	var contrast_daylight := not daylight_baseline and not art_baseline
 	var compose := not composition_baseline and not art_baseline
+	var shaped_light := uses_directional_lighting()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
@@ -346,8 +353,8 @@ func build_world() -> void:
 		sky.sky_material = sky_material
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	# Recover contrast in shade without tinting the whole frame or increasing
-	# saturation. Keep the same sun direction and rebalance only direct/fill.
+	# Legacy values stay available for matched full-resolution capture.
+	# The live rig separates a cooler, weaker sky fill from the warm side key.
 	env.ambient_light_color = Color("#c5d2e0" if contrast_daylight else "#d8e7ec")
 	env.ambient_light_energy = 0.30 if contrast_daylight else 0.39
 	env.fog_enabled = true
@@ -355,6 +362,23 @@ func build_world() -> void:
 	# Preserve a visible sky gradient while retaining distance haze on the hills.
 	env.fog_sky_affect = 0.28 if art_baseline else 0.12
 	env.fog_light_color = Color("#bccddc" if contrast_daylight else "#c8d7df")
+	if shaped_light:
+		env.ambient_light_color = Color("#bdcce0")
+		env.ambient_light_energy = 0.20
+		# Fixed highlight shoulder protects the car and rail. No auto exposure,
+		# saturation boost, or fullscreen contrast/tint overlay.
+		env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+		env.tonemap_white = 1.35
+		env.tonemap_exposure = 0.98
+		# Keep the first field clear and blend only through the far hills.
+		# Never tint the photo sky with a grey veil.
+		env.fog_mode = Environment.FOG_MODE_DEPTH
+		env.fog_depth_begin = 46.0
+		env.fog_depth_end = 1020.0
+		env.fog_depth_curve = 1.14
+		env.fog_density = 0.44
+		env.fog_light_color = Color("#aabed0")
+		env.fog_sky_affect = 0.0
 	var world := WorldEnvironment.new()
 	world.environment = env
 	add_child(world)
@@ -362,6 +386,11 @@ func build_world() -> void:
 	sun.rotation_degrees = Vector3(-28, -48, 0)
 	sun.light_color = Color("#fff2d8" if contrast_daylight else "#fff0d1")
 	sun.light_energy = 1.02 if art_baseline else (1.05 if contrast_daylight else 0.97)
+	if shaped_light:
+		# Raking key crosses the road instead of lighting along it.
+		sun.rotation_degrees = Vector3(-24.0, -70.0, 0.0)
+		sun.light_color = Color("#fff0d5")
+		sun.light_energy = 1.14
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 45
 	if not full_quality_test:
