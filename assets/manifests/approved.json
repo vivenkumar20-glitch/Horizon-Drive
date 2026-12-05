@@ -352,5 +352,49 @@
         "bytes": 885652
       }
     ]
+  },
+  {
+    "id": "greenvale-meadow-ground",
+    "author": "tevy",
+    "source": "https://tevy.dev/materials/meadow-ground",
+    "license": "CC0-1.0",
+    "conversion": "Pinned v1 1024 px color. Decoded KTX2 in Godot 4.7.2, adjusted RGB albedo levels for the scene; recompressed as quality-89 JPEG, mipmapped at import. Authored 2 m repeat retained.",
+    "upstream": [
+      {
+        "url": "https://tevy.dev/materials/meadow-ground/v1/color-1k.ktx2",
+        "sha256": "d8c4cc22fe163b5f81eb93e1fdd1c83f91f3861083be2616ec699654218067ac",
+        "bytes": 260142
+      }
+    ],
+    "files": [
+      {
+        "path": "game/assets/textures/greenvale-meadow.jpg",
+        "url": "https://tevy.dev/materials/meadow-ground/v1/color-1k.ktx2",
+        "sha256": "fc8eac34e3002ff74b7868d40336975131634d9c9e21467f4be7cf51990ded48",
+        "bytes": 330441
+      }
+    ]
+  },
+  {
+    "id": "greenvale-grey-alder",
+    "author": "tevy",
+    "source": "https://tevy.dev/models/grey-alder",
+    "license": "CC0-1.0",
+    "conversion": "Pinned v1 LOD2, 1,980 triangles. Expanded meshopt and normalized vertex attributes and converted embedded Basis textures to PNG for Godot compatibility. Original bark and leaf geometry retained; placed at rooted 8–9 m heights.",
+    "files": [
+      {
+        "path": "game/assets/vegetation/greenvale-grey-alder.glb",
+        "url": "https://tevy.dev/models/grey-alder/v1/lod2.glb",
+        "sha256": "e627f7018348f6c0b7737495ab5039215c5606849e92261720c56d8b1a72e5e2",
+        "bytes": 393364
+      }
+    ],
+    "upstream": [
+      {
+        "url": "https://tevy.dev/models/grey-alder/v1/lod2.glb",
+        "sha256": "22410fa40b92158cb49cc7558e4114211626c02141ca3d4f58980093e0159422",
+        "bytes": 139808
+      }
+    ]
   }
 ]

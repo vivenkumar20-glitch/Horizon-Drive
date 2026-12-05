@@ -41,6 +41,9 @@ var minimap_baseline := false
 var minimap_perf := false
 var render_budget_baseline := false
 var render_budget_perf := false
+var art_baseline := false
+var art_foliage_trial := false
+var art_station := -1.0
 var directional_shadow_size := 4096
 var drive_paused := false
 var rail_finishes: Dictionary = {}
@@ -72,6 +75,11 @@ func _ready() -> void:
 	minimap_perf = "--minimap-perf" in OS.get_cmdline_user_args()
 	render_budget_baseline = "--render-budget-baseline" in OS.get_cmdline_user_args()
 	render_budget_perf = "--render-budget-perf" in OS.get_cmdline_user_args()
+	art_baseline = "--art-baseline" in OS.get_cmdline_user_args()
+	art_foliage_trial = "--art-foliage-trial" in OS.get_cmdline_user_args() and not art_baseline
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--art-station="):
+			art_station = clampf(arg.get_slice("=", 1).to_float(), 0.0, LENGTH)
 	scenery_distance.skip_unchanged_uploads = not render_budget_baseline
 	# Reduce the sun's off-screen depth texture, not the screen's render size.
 	if OS.has_feature("web") and not render_budget_baseline:
@@ -96,7 +104,9 @@ func _ready() -> void:
 	camera.fov = 64
 	camera.current = true
 	build_controls()
-	if "--field-detail-perf" in OS.get_cmdline_user_args():
+	if art_station >= 0.0:
+		distance_m = art_station
+	elif "--field-detail-perf" in OS.get_cmdline_user_args():
 		distance_m = 62.0
 	elif "--horizon-perf" in OS.get_cmdline_user_args():
 		distance_m = 465.0
@@ -122,8 +132,27 @@ func _ready() -> void:
 		print("HD_MINIMAP_PERF %.2f" % get_viewport().scaling_3d_scale)
 	elif render_budget_perf:
 		print("HD_RENDER_BUDGET %.2f %d" % [get_viewport().scaling_3d_scale, directional_shadow_size])
+	if art_station >= 0.0:
+		report_art_capture()
 	if "--verify" in OS.get_cmdline_user_args():
 		verify_drive()
+
+func report_art_capture() -> void:
+	# Emit after deferred window sizing and at least one rendered frame.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var viewport_size := get_viewport().get_texture().get_size()
+	print("HD_ART_CAPTURE " + JSON.stringify({
+		"preset": "Smooth" if smooth_graphics else "Full resolution",
+		"window": [get_window().size.x, get_window().size.y],
+		"viewport_texture": [viewport_size.x, viewport_size.y],
+		"scale": get_viewport().scaling_3d_scale,
+		"draw_calls": Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+		"primitives": Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
+		"texture_bytes_reported": Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED),
+		"atlas": directional_shadow_size,
+		"station": art_station
+	}))
 
 func apply_web_render_scale() -> void:
 	var pixels := Vector2(get_window().size)
@@ -186,11 +215,19 @@ func build_route() -> void:
 	draw_strip(-0.055, 0.055, 0.025, paint, 1.0, true)
 	var meadow := ShaderMaterial.new()
 	meadow.shader = preload("res://scenes/driving/meadow.gdshader")
-	meadow.set_shader_parameter("turf", GRASS)
+	if art_baseline:
+		meadow.set_shader_parameter("turf", GRASS)
+	else:
+		meadow.set_shader_parameter("turf_art", preload("res://assets/textures/greenvale-meadow.jpg"))
+		meadow.set_shader_parameter("use_art_turf", true)
+	if not art_baseline:
+		meadow.set_shader_parameter("turf_repeat_ratio", 2.0)
+		meadow.set_shader_parameter("meadow_color", Color(0.73, 0.78, 0.66, 1.0))
+		meadow.set_shader_parameter("turf_green_center", 0.30)
 	meadow.set_shader_parameter("aggregate", ASPHALT)
 	if not prior_field_detail_test:
-		meadow.set_shader_parameter("dry_field", Vector3(1.22, 1.04, 0.71))
-		meadow.set_shader_parameter("green_field", Vector3(0.78, 1.10, 0.85))
+		meadow.set_shader_parameter("dry_field", Vector3(1.22, 1.04, 0.71) if art_baseline else Vector3(1.19, 1.03, 0.82))
+		meadow.set_shader_parameter("green_field", Vector3(0.78, 1.10, 0.85) if art_baseline else Vector3(0.99, 1.02, 0.91))
 	var edges := PackedFloat32Array([-110, -55, -30, -15, -3.6, 3.6, 15, 30, 55, 110])
 	for i in range(edges.size() - 1):
 		if edges[i] * edges[i + 1] > 0:
@@ -270,8 +307,8 @@ func build_world() -> void:
 	env.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
 	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color("#5287bc")
-	sky_material.sky_horizon_color = Color("#d4e0e6")
+	sky_material.sky_top_color = Color("#5287bc" if art_baseline else "#3f7ebd")
+	sky_material.sky_horizon_color = Color("#d4e0e6" if art_baseline else "#c1d8eb")
 	sky_material.sky_curve = 0.20
 	# Match both halves at the horizon so clear skies do not expose a grey seam.
 	sky_material.ground_horizon_color = sky_material.sky_horizon_color
@@ -279,16 +316,16 @@ func build_world() -> void:
 	sky_material.ground_curve = 0.30
 	# A static premade cloud layer uses the existing sky material, fog, and sun.
 	sky_material.sky_cover = preload("res://assets/landmarks/greenvale-clouds.webp")
-	sky_material.sky_cover_modulate = Color(1.0, 1.0, 1.0, 0.68)
+	sky_material.sky_cover_modulate = Color(1.0, 1.0, 1.0, 0.68 if art_baseline else 0.44)
 	sky.sky_material = sky_material
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("#d8e7ec")
 	env.ambient_light_energy = 0.39
 	env.fog_enabled = true
-	env.fog_density = 0.0016
+	env.fog_density = 0.0016 if art_baseline else 0.00115
 	# Preserve a visible sky gradient while retaining distance haze on the hills.
-	env.fog_sky_affect = 0.28
+	env.fog_sky_affect = 0.28 if art_baseline else 0.12
 	env.fog_light_color = Color("#c8d7df")
 	var world := WorldEnvironment.new()
 	world.environment = env
@@ -296,7 +333,7 @@ func build_world() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-28, -48, 0)
 	sun.light_color = Color("#fff0d1")
-	sun.light_energy = 1.02
+	sun.light_energy = 1.02 if art_baseline else 0.97
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 45
 	if not full_quality_test:
@@ -388,7 +425,13 @@ func build_distant_landscape() -> void:
 					var y := height if row == 1 else -8.0
 					var bottom := Color("#829490") if near else Color("#9baeb8")
 					var top := Color("#8c9e9f") if near else Color("#a9bbc4")
-					surface.set_color(top if row == 1 else bottom)
+					var ridge_color := top if row == 1 else bottom
+					if not art_baseline and near:
+						# Broad woodland and exposed pasture colour blocks on existing
+						# ridge vertices. No distant trees, material reads or draw calls.
+						var patch := sin(a * 0.018 + 0.55) + 0.44 * cos(a * 0.036 - 0.6)
+						ridge_color = ridge_color.lerp(Color("#506e63"), smoothstep(-0.25, 0.36, patch) * (0.73 if row == 0 else 0.46))
+					surface.set_color(ridge_color)
 					surface.add_vertex(Vector3(a, y, front - float(row) * depth))
 	var hills := MeshInstance3D.new()
 	hills.mesh = surface.commit()
@@ -568,6 +611,12 @@ func build_roadside_grass() -> void:
 						continue
 					var footprint := rng.randf_range(1.33, 1.88)
 					var height := rng.randf_range(0.78, 1.43)
+					if art_foliage_trial and station >= 10.0 and station <= 270.0:
+						# Keep the same roots and varying patch spacing. Give visible
+						# clusters behind the rail taller profiles and a fuller base.
+						var verge_weight := smoothstep(10.0, 29.0, station) * (1.0 - smoothstep(250.0, 270.0, station))
+						height *= 1.0 + verge_weight * 0.16
+						footprint *= 1.0 + verge_weight * 0.06
 					var basis := Basis(Vector3.UP, rng.randf_range(-PI, PI)).scaled(Vector3(footprint, height, footprint))
 					grass.append(Transform3D(basis, position_on_route(station, side * offset)))
 				# A few quieter details beyond the shoulder carry the patch into the field.
@@ -676,14 +725,25 @@ func build_slope_vegetation() -> void:
 			add_ground_cover_batch(part as MeshInstance3D, hedge, 108.0 if crown else 35.0, false)
 	grass_scene.free()
 	scrub_scene.free()
-	# Mature trees frame selected bends without lining the entire route.
-	for planting: Vector3 in [Vector3(72, 21, 8.1), Vector3(184, 24, 8.7), Vector3(278, 16, 9.2),
-			Vector3(294, 25, 8.6), Vector3(405, 22, 8.9), Vector3(486, 25, 8.3)]:
+	# Frame the close left verge at the first bend. Keep the right-hand
+	# farm vista open and place the next large crown where the road turns.
+	var mature_trees := [Vector3(72, 21, 8.1), Vector3(184, 24, 8.7), Vector3(278, 16, 9.2),
+			Vector3(294, 25, 8.6), Vector3(405, 22, 8.9), Vector3(486, 25, 8.3)]
+	if art_foliage_trial:
+		mature_trees[0] = Vector3(82, -13.1, 9.3)
+		mature_trees[1] = Vector3(164, -12.7, 8.7)
+		mature_trees[2] = Vector3(258, 16.5, 8.2)
+	for slot in range(mature_trees.size()):
+		var planting: Vector3 = mature_trees[slot]
+		var detailed_verge := art_foliage_trial and slot < 3
 		var tree := Node3D.new()
 		add_child(tree)
 		tree.position = position_on_route(planting.x, planting.y)
 		tree.rotation.y = rng.randf_range(-PI, PI)
-		fit_model(BROADLEAF, tree, planting.z, true)
+		# Replace, never add, three showcased trees. Fine leaf silhouettes
+		# at 1,980 LOD2 triangles, versus the previous 5,625 per tree.
+		var model := preload("res://assets/vegetation/greenvale-grey-alder.glb") if detailed_verge else BROADLEAF
+		fit_model(model, tree, planting.z, not detailed_verge)
 		for node in tree.find_children("*", "MeshInstance3D", true, false):
 			(node as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
