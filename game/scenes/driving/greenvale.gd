@@ -790,7 +790,7 @@ func build_bend_outcrop() -> void:
 	var side := forward.cross(Vector3.UP).normalized()
 	var basis := Basis(-forward, Vector3.UP, -side).rotated(Vector3.UP, -0.14)
 	var center := position_on_route(station, 11.1) - Vector3.UP * 0.74
-	outcrop.transform = Transform3D(basis.scaled_local(Vector3(1.8, 0.83, 0.86)), center)
+	outcrop.transform = Transform3D(basis * Basis.from_scale(Vector3(1.8, 0.83, 0.86)), center)
 	add_child(outcrop)
 	for node in outcrop.find_children("*", "GeometryInstance3D", true, false):
 		var geometry := node as GeometryInstance3D
