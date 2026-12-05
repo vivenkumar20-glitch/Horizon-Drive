@@ -13,3 +13,7 @@ Asphalt 04 and Grass Ground are CC0 photographs from Poly Haven. Download metada
 The field entrance uses Quaternius’s CC0 farm fence with UVs added for Rob Tuytel’s CC0 Rough Wood photograph. The grass at its base uses one tuft from Grass Medium 01 by Rob Tuytel and Rico Cilliers. Textures are reduced to 512 px, with an opacity mask on the grass. [Fence and license](https://poly.pizza/m/e02PFKKhbr) · [Rough Wood](https://polyhaven.com/a/rough_wood) · [Grass Medium 01](https://polyhaven.com/a/grass_medium_01) · [Poly Haven asset license](https://polyhaven.com/license)
 
 The distinct roadside broadleaf is CommonTree_2 by Quaternius, released under CC0 as part of the Stylized Nature MegaKit. The exact bundled GLB is Skyline Run's texture-optimized redistribution; the terrain placements and tree height are set in-game. [Original asset pack and license](https://quaternius.itch.io/stylized-nature-megakit) · [Pinned GLB source](https://github.com/anshaneja5/skyline-run/blob/0c41526d8d4130c37c15e219c2c3737fa8cb4ad8/public/assets/models/tree2.glb)
+
+### Greenvale meadow ground
+
+[Meadow Ground](https://tevy.dev/materials/meadow-ground), tevy, CC0 1.0. Uses the pinned v1 1K color map at its authored 2 m repeat. Converted from KTX2 to an albedo-adjusted JPEG; provenance is in the approved asset manifest.

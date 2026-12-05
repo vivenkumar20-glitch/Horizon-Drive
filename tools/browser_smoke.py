@@ -84,7 +84,7 @@ try:
         print("Landscape touch acceleration, steering and braking passed", browser.version)
         page.close()
 
-        def render_probe(profile):
+        def render_probe(profile, station=62, timed=True):
             probe = browser.new_page(viewport={"width": 844, "height": 390},
                                      device_scale_factor=2, is_mobile=True, has_touch=True)
             probe.add_init_script("""window.hdSamples = []; window.hdCollect = false;
@@ -98,16 +98,22 @@ try:
                 html = response.text()
                 needle = '"args":[]'
                 assert html.count(needle) == 1
-                args = ["--", "--render-budget-perf"]
+                args = ["--", f"--art-station={station}"]
                 if profile == "baseline":
-                    args.append("--render-budget-baseline")
+                    args.append("--art-baseline")
                 html = html.replace(needle, '"args":' + json.dumps(args))
                 route.fulfill(response=response, body=html)
             probe.route(url, inject_profile)
-            with probe.expect_console_message(predicate=lambda m: m.text.startswith("HD_RENDER_BUDGET "), timeout=60000) as signal:
+            with probe.expect_console_message(predicate=lambda m: m.text.startswith("HD_ART_CAPTURE "), timeout=60000) as signal:
                 probe.goto(url)
-            _, scale_arg, shadow_arg = signal.value.text.split()
-            scale, shadow_size = float(scale_arg), int(shadow_arg)
+            metrics = json.loads(signal.value.text.removeprefix("HD_ART_CAPTURE "))
+            metrics["canvas"] = probe.locator("canvas").evaluate("""el => {
+                const css = el.getBoundingClientRect();
+                return { backing: [el.width, el.height], css: [css.width, css.height],
+                         dpr: window.devicePixelRatio };
+            }""")
+            metrics["browser_observed_ready_ms"] = probe.evaluate("performance.now()")
+            assert metrics["preset"] == "Full resolution" and metrics["scale"] == 1.0, metrics
             def frame_sample():
                 probe.evaluate("window.hdSamples = []; window.hdCollect = true")
                 probe.wait_for_function("window.hdSamples.length >= 24", timeout=75000)
@@ -119,8 +125,11 @@ try:
 
             # A fixed station gives a matched visual check and isolates rendering.
             probe.wait_for_timeout(2400)
-            parked = frame_sample()
-            probe.screenshot(path=root / f"build/greenvale-high-dpi-{profile}.png")
+            parked = frame_sample() if timed else {}
+            probe.screenshot(path=root / f"build/greenvale-art-{station:03d}-{profile}.png")
+            if not timed:
+                probe.close()
+                return metrics
             # Also drive both variants starting at the same bend approach. This
             # exercises moving camera, minimap and vegetation updates on both.
             box = probe.locator("canvas").bounding_box()
@@ -133,14 +142,19 @@ try:
             driving = frame_sample()
             touch_monitor.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
             probe.close()
-            return {"scale": scale, "shadow_size": shadow_size, **parked, "driving": driving}
+            return {**metrics, **parked, "driving": driving}
 
         import json
         perf = {profile: render_probe(profile) for profile in ("baseline", "optimized")}
         assert perf["baseline"]["scale"] == 1.0 and perf["optimized"]["scale"] == 1.0, perf
-        assert (perf["baseline"]["shadow_size"], perf["optimized"]["shadow_size"]) == (4096, 2048), perf
+        for station in (150, 245):
+            perf[str(station)] = {profile: render_probe(profile, station, timed=False) for profile in ("baseline", "optimized")}
+        assert perf["baseline"]["canvas"] == perf["optimized"]["canvas"], perf
+        assert perf["baseline"]["viewport_texture"] == perf["optimized"]["viewport_texture"], perf
+        assert perf["baseline"]["atlas"] == perf["optimized"]["atlas"], perf
         (root / "build/greenvale-frame-pacing.json").write_text(json.dumps(perf, indent=2) + "\n")
-        print("Greenvale full-screen original vs lean shadow pass, full-resolution SwiftShader frame timings (not a real-phone benchmark)", perf)
+        print("Greenvale full-screen v26 versus countryside art pass, full-resolution SwiftShader frame timings (not a real-phone benchmark)", perf)
         browser.close()
 finally:
     server.shutdown()
+

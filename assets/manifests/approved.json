@@ -352,5 +352,27 @@
         "bytes": 885652
       }
     ]
+  },
+  {
+    "id": "greenvale-meadow-ground",
+    "author": "tevy",
+    "source": "https://tevy.dev/materials/meadow-ground",
+    "license": "CC0-1.0",
+    "conversion": "Pinned v1 1024 px color. Decoded KTX2 in Godot 4.7.2, adjusted RGB albedo levels for the scene; recompressed as quality-89 JPEG, mipmapped at import. Authored 2 m repeat retained.",
+    "upstream": [
+      {
+        "url": "https://tevy.dev/materials/meadow-ground/v1/color-1k.ktx2",
+        "sha256": "d8c4cc22fe163b5f81eb93e1fdd1c83f91f3861083be2616ec699654218067ac",
+        "bytes": 260142
+      }
+    ],
+    "files": [
+      {
+        "path": "game/assets/textures/greenvale-meadow.jpg",
+        "url": "https://tevy.dev/materials/meadow-ground/v1/color-1k.ktx2",
+        "sha256": "fc8eac34e3002ff74b7868d40336975131634d9c9e21467f4be7cf51990ded48",
+        "bytes": 330441
+      }
+    ]
   }
 ]
